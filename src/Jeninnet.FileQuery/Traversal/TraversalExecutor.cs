@@ -97,7 +97,7 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
 
         using var session = new TraversalSession<T>(plan, project, cancellationToken);
 
-        await foreach(var item in TraverseCoreAsync(session, plan.RootDirectory).ConfigureAwait(false)) {
+        await foreach(var item in TraverseCoreAsync(session, plan.RootDirectory).WithCancellation(cancellationToken).ConfigureAwait(false)) {
             yield return item;
         }
     }

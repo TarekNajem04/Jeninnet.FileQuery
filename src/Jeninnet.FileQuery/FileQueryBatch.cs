@@ -24,17 +24,21 @@ namespace Jeninnet.FileQuery;
 /// </remarks>
 public sealed class FileQueryBatch {
     private readonly IReadOnlyList<FileQuery> _queries;
+    private readonly IReadOnlyList<string> _roots;
 
     /// <summary>
     /// Initializes a batch from already built queries.
     /// </summary>
     /// <param name="queries">The queries in execution order.</param>
-    private FileQueryBatch(IReadOnlyList<FileQuery> queries) => _queries = queries;
+    private FileQueryBatch(IReadOnlyList<FileQuery> queries) {
+        _queries = queries;
+        _roots = [.. queries.Select(static query => query.RootPath)];
+    }
 
     /// <summary>
     /// Gets the root directory of each query in execution order.
     /// </summary>
-    public IReadOnlyList<string> Roots => [.. _queries.Select(static query => query.RootPath)];
+    public IReadOnlyList<string> Roots => _roots;
 
     /// <summary>
     /// Builds and groups several fluent queries into one batch.
