@@ -2,6 +2,8 @@
   href: global-tool.md
 - name: Diff-Aware Queries
   href: diff-aware-queries.md
+- name: Watch Queries
+  href: watch-queries.md
 - name: Jeninnet FileQuery for VS Code
   href: ide-extension.md
 - name: Build Tooling SDK

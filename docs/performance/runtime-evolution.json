@@ -19,6 +19,14 @@
             "source": "local Windows MediumRun + scheduled run 40290984641",
             "baseline": "docs/performance/cross-platform-baseline.json",
             "notes": "Initial tracked runtime for the v2.0.0 cycle."
+        },
+        {
+            "runtime": "11.0.1",
+            "sdk": "11.0.100 (pinned) / 11.0.101 (resolved)",
+            "recordedAt": "2026-12-15",
+            "source": "local Windows + artifacts/soak-net11 run",
+            "baseline": "docs/performance/cross-platform-baseline.json (re-baseline open)",
+            "notes": "11.x environment for the v2.1 cycle (net10.0;net11.0 multi-target). Full cross-platform benchmark re-run still open; see ROADMAP v2.1.0."
         }
     ]
 }

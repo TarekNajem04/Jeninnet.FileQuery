@@ -160,11 +160,26 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
   (`dotnet test` runs every TFM; soak/AOT/benchmarks cover both TFMs explicitly).
 - [x] **AOT and trimming validation on .NET 11**: the smoke host publishes and runs with
   `PublishAot` on both `net10.0` and `net11.0`, with trimming warnings as errors.
-- [ ] **Performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak reference.
+- [ ] **Performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak reference. **Moved to the v2.1.0 scope below; in progress there.**
 - [x] **Package validation and documentation**: both targets validated via pack-asset comparison;
   framework badges, README, and the supported-frameworks policy updated.
 
 > Capability opportunities beyond the roadmap (entry metadata, `.gitignore` ingestion, single-path matching, and others) are analysed in [`docs/articles/library-capability-review.md`](docs/articles/library-capability-review.md).
+
+---
+
+## v2.1.0 (in progress — this branch)
+
+*Goal: finish the two measurements/features left open after v2.0.0, on the net10.0;net11.0 baseline.*
+
+- [ ] **Performance re-baseline on .NET 11** *(moved from Phase 6)*: refresh
+  `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak
+  reference. Started: `runtime-evolution.json` history records the 11.x environment;
+  `artifacts/soak-net11/` holds a .NET 11 soak run. Full cross-platform benchmark
+  re-run remains open.
+- [ ] **H-16 Watch mode** *(moved from Deferred; now In Progress)*: `FileSystemWatcher`-backed
+  continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
+  Physical filesystems only. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
 
 ---
 
@@ -173,12 +188,9 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 The following work was evaluated and deliberately left out of v2.0.0. It is tracked in its own
 group so it cannot be mistaken for release scope.
 
-- [ ] **H-16 Watch mode**: `FileSystemWatcher`-backed continuous queries. Prerequisites (entry
-  metadata, single-path matching, `.gitignore` ingestion) are complete and the capability is
-  implementable, but event loss, duplicate/reordered notifications, debounce policy, rename
-  pairing, disposal, and timing-sensitive tests create more risk than value without a concrete
-  IDE/dev-tool consumer. Physical filesystems only (`IFileProvider` has no watcher). Revisit after
-  Phase 6 or on demand.
+- [ ] **H-16 Watch mode** *(moved to the v2.1.0 scope above; now In Progress)*:
+  `FileSystemWatcher`-backed continuous queries. Prerequisites (entry metadata, single-path
+  matching, `.gitignore` ingestion) are complete. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
 
 ---
 

@@ -78,15 +78,53 @@ traversal or matcher changes.
 
 ---
 
-## Continuous validation
+## Recorded run (2026-12-15, Windows, .NET 11)
 
-The `soak` CI job runs a shorter version on every push/PR that touches the source:
+Environment: Windows 11 (10.0.26300), 12 logical processors, .NET 11.0.1, `net11.0` build.
 
 ```bash
-dotnet run --project src/Jeninnet.FileQuery.Soak -c Release -- \
-  --duration-seconds 20 --warmup-seconds 3 \
-  --directories 50 --files-per-directory 50 \
-  --output artifacts/soak
+dotnet run --project src/Jeninnet.FileQuery.Soak -c Release --no-restore -f net11.0 -- \
+  --duration-seconds 60 --warmup-seconds 5 \
+  --directories 100 --files-per-directory 50 \
+  --sample-interval 50 --output artifacts/soak-net11
+```
+
+| Metric | Value |
+|---|---|
+| Verdict | **PASS** |
+| Dataset | 5,000 files (100 × 50) |
+| Query | `**;!*.cs` |
+| Matches per iteration | 1,300 |
+| Iterations | 4,151 |
+| Throughput | 69.2 iterations/s |
+| Iteration time (mean / p50 / p95) | 14.42 / 13.41 / 20.65 ms |
+| First half / second half mean | 11.82 / 17.02 ms |
+| Managed heap first / last | 0.26 / 0.32 MB |
+| Managed heap growth | **0.06 MB** (threshold 4.00 MB) |
+| Heap slope | 10.4 B/iteration |
+| Allocated during the run | 4,710.87 MB |
+
+### Interpretation
+
+- **No managed leak on .NET 11.** Same 0.06 MB growth signature as the .NET 10 run.
+- **Determinism holds.** All 4,151 iterations returned exactly 1,300 matches.
+- Throughput differs from the 2026-11-01 run because the machine warmed up differently and
+  the runtime changed; per-run numbers are environment-specific, while the verdict rules
+  (growth < 4 MB, second-half < 1.5× first-half, exact match counts) are the stable contract.
+
+---
+
+## Continuous validation
+
+The `soak` CI job runs a shorter version on both target frameworks on every push/PR that touches the source:
+
+```bash
+for tfm in net10.0 net11.0; do
+  dotnet run --project src/Jeninnet.FileQuery.Soak -c Release --framework "$tfm" -- \
+    --duration-seconds 20 --warmup-seconds 3 \
+    --directories 50 --files-per-directory 50 \
+    --output artifacts/soak/"$tfm"
+done
 ```
 
 The report is uploaded as the `soak-report` artifact even when the job fails, so a regression can
