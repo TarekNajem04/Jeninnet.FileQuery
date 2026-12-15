@@ -4,7 +4,7 @@
         <!-- NetStandard reach is required for this package to load in the Roslyn host; do not follow RuntimeTargetFrameworks. -->
         <TargetFrameworks>netstandard2.0</TargetFrameworks>
         <OutputPath>..\..\artifacts\</OutputPath>
-        <Version>2.0.0</Version>
+        <Version>2.1.0</Version>
         <IsPackable>true</IsPackable>
         <IncludeBuildOutput>false</IncludeBuildOutput>
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
@@ -35,7 +35,7 @@
               Pack="true"
               PackagePath="analyzers/dotnet/cs"
               Visible="false" />
-        <None Include="$(MSBuildThisFileDirectory)..\..\artifacts\Jeninnet.FileQuery.Analyzers.CodeFix.dll"
+        <None Include="$(MSBuildThisFileDirectory)..\..\artifacts\netstandard2.0\Jeninnet.FileQuery.Analyzers.CodeFix.dll"
               Pack="true"
               PackagePath="analyzers/dotnet/cs"
               Visible="false" />

@@ -317,19 +317,22 @@ jobs:
       - name: Restore
         run: dotnet restore src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj -r linux-x64
 
-      - name: Publish Native AOT smoke host
+      - name: Publish Native AOT smoke hosts
         run: >
-          dotnet publish src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj
-          --configuration Release
-          --runtime linux-x64
-          --self-contained true
-          -p:PublishAot=true
-          -p:TrimmerSingleWarn=false
-          -p:IlcTreatWarningsAsErrors=true
-          --output artifacts/aot
+          for tfm in net10.0 net11.0; do
+            dotnet publish src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj
+            --configuration Release
+            --framework "$tfm"
+            --runtime linux-x64
+            --self-contained true
+            -p:PublishAot=true
+            -p:TrimmerSingleWarn=false
+            -p:IlcTreatWarningsAsErrors=true
+            --output artifacts/aot/"$tfm" || exit 1;
+          done
 
-      - name: Run the AOT-compiled binary
-        run: ./artifacts/aot/Jeninnet.FileQuery.AotSmoke
+      - name: Run the AOT-compiled binaries
+        run: ./artifacts/aot/net10.0/Jeninnet.FileQuery.AotSmoke && ./artifacts/aot/net11.0/Jeninnet.FileQuery.AotSmoke
 
   analyzer-package:
 
@@ -473,10 +476,13 @@ jobs:
 
       - name: Run soak harness
         run: >
-          dotnet run
-          --project src/Jeninnet.FileQuery.Soak/Jeninnet.FileQuery.Soak.csproj
-          --configuration Release
-          -- --duration-seconds 20 --warmup-seconds 3 --directories 50 --files-per-directory 50 --output artifacts/soak
+          for tfm in net10.0 net11.0; do
+            dotnet run
+            --project src/Jeninnet.FileQuery.Soak/Jeninnet.FileQuery.Soak.csproj
+            --configuration Release
+            --framework "$tfm"
+            -- --duration-seconds 20 --warmup-seconds 3 --directories 50 --files-per-directory 50 --output artifacts/soak/"$tfm" || exit 1;
+          done
 
       - name: Upload soak report
         if: always()

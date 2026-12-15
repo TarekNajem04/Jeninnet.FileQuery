@@ -60,7 +60,7 @@ assessed for that row.
 | Diff-aware queries | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ (external `git` piping) |
 | AOT-ready | ✅ (design + CI smoke) | ✅ | ✅ | ✅ | ✅ | n/a |
 | CLI / tooling | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ (tools) |
-| Target frameworks | net10.0 runtime/tool packages; netstandard2.0 analyzer | netstandard2.0, net462+ | netstandard1.1+ (stale) | netstandard1.3 / net8.0 | net8+ | binaries |
+| Target frameworks | net10.0;net11.0 runtime/tool packages; netstandard2.0 analyzer; net10.0 MSBuild task | netstandard2.0, net462+ | netstandard1.1+ (stale) | netstandard1.3 / net8.0 | net8+ | binaries |
 
 ### Additional capabilities shipped in v2.0.0
 

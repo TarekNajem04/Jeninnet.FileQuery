@@ -8,9 +8,10 @@
         Single source of truth for the standard supported runtime set.
         Projects that need the standard set use $(RuntimeTargetFrameworks) or inherit the global
         default below; projects that need fewer or extra target frameworks keep an explicit list
-        and explain the exception (for example, netstandard2.0 for the Roslyn host).
+        and explain the exception (for example, netstandard2.0 for the Roslyn host, or net10.0
+        for the MSBuild task host).
         -->
-        <RuntimeTargetFrameworks>net10.0</RuntimeTargetFrameworks>
+        <RuntimeTargetFrameworks>net10.0;net11.0</RuntimeTargetFrameworks>
         <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
         <!--<OutputPath>$(SolutionDir)output</OutputPath>-->
@@ -27,11 +28,14 @@
         <NoWarn>$(NoWarn);1701;1702;1016;2012</NoWarn>
 
         <!--
-		  https://www.tabsoverspaces.com/233608-stopping-msbuild-appending-targetframework-to-outputpath
-		  Stopping MSBuild appending TargetFramework to OutputPath
-		-->
-        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        Multi-targeting requires per-TFM output directories so each inner build (and each
+        project-reference resolution) uses its own binaries. Do not set
+        AppendTargetFrameworkToOutputPath=false here: sharing one folder across TFMs makes
+        project references resolve to the wrong TFM build (CS1705) and lets inner builds
+        overwrite each other.
+        -->
+        <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>true</AppendRuntimeIdentifierToOutputPath>
 
         <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
         <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>

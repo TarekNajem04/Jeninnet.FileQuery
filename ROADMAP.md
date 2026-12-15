@@ -144,7 +144,7 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 ## Platform Support Policy
 
 - **v2.0.0 targets .NET 10.0 only.** .NET 8 reaches end of support on 2026-11-10 and .NET 9 on 2026-05-12, so neither is added as a package target. A `net8.0` target is technically feasible (one `GetAlternateLookup` fallback) but would extend support beyond Microsoft's lifecycle and add a permanent verification matrix.
-- **The release after v2.0.0 adds .NET 11.** It multi-targets `net10.0;net11.0`, keeps .NET 10 LTS as the baseline, and still does not target .NET 8/9.
+- **v2.1.0 adds .NET 11.** It multi-targets `net10.0;net11.0`, keeps .NET 10 LTS as the baseline, and still does not target .NET 8/9.
 - **No `netstandard2.0` or .NET Framework runtime targets.** The engine relies on spans, `IAsyncEnumerable`, `GeneratedRegex`, and modern file enumeration; supporting them would be a rewrite. The Roslyn analyzer/code-fix package is the documented exception: it targets `netstandard2.0` so it can load in the Roslyn host.
 
 ---
@@ -153,13 +153,16 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 
 *Goal: Adopt .NET 11 as it ships while keeping the .NET 10 LTS baseline and the current quality bar.*
 
-- [ ] **Multi-target libraries and tool**: `net10.0;net11.0` for the core, CommandLine,
+- [x] **Multi-target libraries and tool**: `net10.0;net11.0` for the core, CommandLine,
   DependencyInjection, FileProviders, Tooling, and the global tool. The Build package remains a
-  build-time `net10.0` task unless the .NET 11 SDK proves otherwise.
-- [ ] **CI matrix**: build and test both target frameworks on Windows, Linux, and macOS.
-- [ ] **AOT and trimming validation on .NET 11**: publish a sample with `PublishAot` and treat trimming warnings as errors.
+  build-time `net10.0` task; the analyzer packages remain `netstandard2.0` for the Roslyn host.
+- [x] **CI matrix**: build and test both target frameworks on Windows, Linux, and macOS
+  (`dotnet test` runs every TFM; soak/AOT/benchmarks cover both TFMs explicitly).
+- [x] **AOT and trimming validation on .NET 11**: the smoke host publishes and runs with
+  `PublishAot` on both `net10.0` and `net11.0`, with trimming warnings as errors.
 - [ ] **Performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak reference.
-- [ ] **Package validation and documentation**: validate both targets, update the framework badges, README, and the supported-frameworks policy.
+- [x] **Package validation and documentation**: both targets validated via pack-asset comparison;
+  framework badges, README, and the supported-frameworks policy updated.
 
 > Capability opportunities beyond the roadmap (entry metadata, `.gitignore` ingestion, single-path matching, and others) are analysed in [`docs/articles/library-capability-review.md`](docs/articles/library-capability-review.md).
 

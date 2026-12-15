@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2.1.0
+
+### Added
+
+- **.NET 11 target**: `RuntimeTargetFrameworks` is now `net10.0;net11.0`. The core,
+  CommandLine, DependencyInjection, FileProviders, Tooling, and global tool packages ship both
+  targets; the MSBuild task package stays `net10.0` (it runs inside the MSBuild host) and the
+  Roslyn analyzer/code-fix stays `netstandard2.0` (Roslyn host requirement). CI builds, tests,
+  AOT smoke, and soak run on both frameworks.
+
 ## [2.0.0] - 2026-11-02
 
 ### Breaking Changes

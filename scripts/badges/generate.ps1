@@ -182,7 +182,7 @@ if (Test-Path -LiteralPath $coverageSummary) {
 
 $badges = @{
     "architecture" = New-Badge -Label "architecture"       -Value "invariants ok" -Color "#4c1"
-    "frameworks"   = New-Badge -Label "target framework"   -Value $targetFramework -Color "#1f6feb"
+    "frameworks"   = New-Badge -Label "target frameworks"  -Value $targetFramework -Color "#1f6feb"
     "packages"     = New-Badge -Label "API-documented projects" -Value "$documentedPackages" -Color "#1f6feb"
     "coverage"     = New-Badge -Label "line coverage"      -Value $coverageValue -Color $coverageColor
 }

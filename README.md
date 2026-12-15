@@ -14,7 +14,7 @@
 [![NuGet downloads](https://img.shields.io/nuget/dt/Jeninnet.FileQuery)](https://www.nuget.org/packages/Jeninnet.FileQuery/)
 [![Documentation](https://img.shields.io/badge/docs-online-1f6feb)](https://tareknajem04.github.io/Jeninnet.FileQuery/)
 
-![architecture: invariants ok](badges/architecture.svg) ![target framework: net10.0](badges/frameworks.svg) ![API-documented projects: 5](badges/packages.svg) ![line coverage: 89.5%](badges/coverage.svg)
+![architecture: invariants ok](badges/architecture.svg) ![target frameworks: net10.0;net11.0](badges/frameworks.svg) ![API-documented projects: 5](badges/packages.svg) ![line coverage: 89.5%](badges/coverage.svg)
 
 **A high-performance, deterministic file discovery and filtering engine for .NET.**
 
@@ -327,7 +327,7 @@ The project adheres to the **Jeninnet.FileQuery Constitution**:
 
 ## 🏛️ Compatibility & Tech Stack
 
-*   **TFM**: Runtime/tool packages target `.NET 10`; the Roslyn analyzer targets `netstandard2.0` for host compatibility.
+*   **TFM**: Runtime/tool packages target `.NET 10` and `.NET 11`; the Roslyn analyzer targets `netstandard2.0` and the MSBuild task targets `net10.0` for host compatibility.
 *   **Language**: `C# 14`
 *   **Test Suite**: MSTest + `Jeninnet.Assertions` + Moq + Coverlet
 *   **Enforcement**: Central Package Management (CPM), strict `.editorconfig` rules, and architecture tests enforcing zero allocations.

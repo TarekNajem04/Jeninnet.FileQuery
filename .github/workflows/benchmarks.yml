@@ -32,11 +32,11 @@ jobs:
 
   benchmarks:
 
-    name: Benchmarks (${{ matrix.os }})
+    name: Benchmarks (${{ matrix.os }}, ${{ matrix.tfm }})
 
     runs-on: ${{ matrix.os }}
 
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     strategy:
       fail-fast: false
@@ -46,6 +46,9 @@ jobs:
           - windows-latest
           - ubuntu-latest
           - macos-latest
+        tfm:
+          - net10.0
+          - net11.0
 
     steps:
 
@@ -75,13 +78,14 @@ jobs:
           dotnet run
           --project src/Jeninnet.FileQuery.Benchmarks/Jeninnet.FileQuery.Benchmarks.csproj
           --configuration Release
+          --framework ${{ matrix.tfm }}
           --no-restore
           -- --job Short --exporters json markdown
 
       - name: Upload Results
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: benchmarks-${{ matrix.os }}
+          name: benchmarks-${{ matrix.os }}-${{ matrix.tfm }}
           path: BenchmarkDotNet.Artifacts/results/
           retention-days: 30
           if-no-files-found: warn
