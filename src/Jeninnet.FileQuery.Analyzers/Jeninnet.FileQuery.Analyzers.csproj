@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <!-- NetStandard reach is required for this package to load in the Roslyn host; do not follow RuntimeTargetFrameworks. -->
+        <TargetFrameworks>netstandard2.0</TargetFrameworks>
         <OutputPath>..\..\artifacts\</OutputPath>
         <Version>2.0.0</Version>
         <IsPackable>true</IsPackable>

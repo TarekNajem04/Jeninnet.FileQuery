@@ -130,10 +130,12 @@ if (-not $SkipTests) {
 
 Write-Host "Step 3: render badges" -ForegroundColor Cyan
 
-$targetFramework = [regex]::Match((Get-Content -LiteralPath $propsFile -Raw), '<TargetFramework>([^<]*)</TargetFramework>').Groups[1].Value
+$propsText = Get-Content -LiteralPath $propsFile -Raw
+$runtimeMatch = [regex]::Match($propsText, '<RuntimeTargetFrameworks>([^<]*)</RuntimeTargetFrameworks>')
+$targetFramework = if ($runtimeMatch.Success) { $runtimeMatch.Groups[1].Value.Trim() } else { [regex]::Match($propsText, '<TargetFramework>([^<]*)</TargetFramework>').Groups[1].Value }
 
 if ([string]::IsNullOrWhiteSpace($targetFramework)) {
-    throw "No TargetFramework was found in Directory.Build.props."
+    throw "No RuntimeTargetFrameworks (or legacy TargetFramework) was found in Directory.Build.props."
 }
 
 $documentedPackages = 0
