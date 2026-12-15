@@ -4,7 +4,6 @@
         <!-- NetStandard reach is required for this package to load in the Roslyn host; do not follow RuntimeTargetFrameworks. -->
         <TargetFrameworks>netstandard2.0</TargetFrameworks>
         <OutputPath>..\..\artifacts\</OutputPath>
-        <Version>2.1.0</Version>
         <RootNamespace>Jeninnet.FileQuery.Analyzers</RootNamespace>
         <IsPackable>false</IsPackable>
         <Description>

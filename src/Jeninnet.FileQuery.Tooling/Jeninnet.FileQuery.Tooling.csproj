@@ -10,7 +10,6 @@
         1.1.1  bug fix
         2.0.0  breaking change
         -->
-        <Version>2.1.0</Version>
 
         <Description>
             Build-tooling SDK for Jeninnet.FileQuery: classify, validate, and tokenize patterns without executing a query.

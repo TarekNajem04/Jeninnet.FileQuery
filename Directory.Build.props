@@ -69,6 +69,9 @@
         <Copyright>Copyright © Jeninnet</Copyright>
         <NeutralLanguage>nl-NL</NeutralLanguage>
 
+        <!-- Single source of truth for the product version. Individual .csproj files must not
+        declare their own <Version>; FileVersion/AssemblyVersion/PackageVersion derive from it. -->
+        <Version>2.1.0</Version>
         <FileVersion>$(Version)</FileVersion>
         <AssemblyVersion>$(Version)</AssemblyVersion>
         <PackageVersion>$(Version)</PackageVersion>

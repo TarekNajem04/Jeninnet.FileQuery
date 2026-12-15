@@ -11,7 +11,6 @@
         1.1.1  bug fix
         2.0.0  breaking change
         -->
-        <Version>2.1.0</Version>
 
         <!-- Packs as a .NET global tool: dotnet tool install -g Jeninnet.FileQuery.Tool -->
         <PackAsTool>true</PackAsTool>
