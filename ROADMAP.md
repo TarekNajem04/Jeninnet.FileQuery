@@ -123,7 +123,7 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
   directory-only patterns and pruning.
 - [x] **H-07 Single-path matcher**: public `IsMatch(string)`/`IsMatch(ReadOnlySpan<char>)` and
   `Explain(path)` over a compiled pattern set, for linters and IDE plugins.
-- [x] **H-08 CLI `--json` output**: path + metadata for scripts, mirroring `fd`/`ripgrep`.
+- [x] **H-08 CLI `--json` output**: path + metadata for scripts and pipelines.
 
 ### Ecosystem and parity (P1/P2)
 

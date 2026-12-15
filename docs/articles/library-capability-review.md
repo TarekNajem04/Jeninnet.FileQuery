@@ -1,12 +1,12 @@
 # Library Capability Review
 
-_Date: 2026-11-01. Status: refreshed after the v2.0.0 hardening cycle. Peer information was
-collected from official docs and package pages; verify a specific peer detail before relying on it._
+_Date: 2026-11-01. Status: refreshed after the v2.0.0 hardening cycle. Peer comparisons that
+used to live in this page were moved to `private/library-capability-review.md`; the public
+documentation no longer names or ranks third-party alternatives._
 
 This review answers two questions:
 
-1. Where does the library stand compared with the file-matching/globbing libraries and tools that
-   users compare it with?
+1. What can the library do today, in one place?
 2. Which additions would make it materially more useful, and in what order?
 
 The original review identified two gaps: **trust in the published claims** and **one-pass results
@@ -40,64 +40,30 @@ still deliberately deferred is watch mode; the Visual Studio extension is also d
 
 ---
 
-## 2. Peer comparison
+## 2. Design differentiators
 
-Rows are capabilities; columns are the closest alternatives. “Reference tools” are `fd`/`ripgrep`
-— not libraries, but the behaviour users expect from a file-query tool. `—` means the peer was not
-assessed for that row.
+What this library commits to, stated as its own contract:
 
-| Capability | **Jeninnet.FileQuery** | Microsoft.Extensions.FileSystemGlobbing | DotNet.Glob | GitignoreParserNet / MAB.DotIgnore | BCL `EnumerationOptions` | fd / ripgrep |
-|---|---|---|---|---|---|---|
-| GitIgnore dialect | ✅ | ❌ | ❌ | ✅ (parse only) | ❌ | ✅ (ignore files) |
-| Reads `.gitignore` files | ✅ (opt-in; nested + info/exclude + global) | ❌ | ❌ | ✅ (parser; nesting is manual) | ❌ | ✅ (nested + global) |
-| Single-path match without traversal | ✅ | ✅ (`Matcher.Match`) | ✅ (`Glob.IsMatch`) | ✅ (`Accepts`/`Denies`) | ❌ | n/a |
-| Entry metadata in results | ✅ | ❌ (`Path`/`Stem` only) | ❌ | ❌ | ❌ (paths) | ✅ (JSON: size/time) |
-| Metadata filters (size/time/attributes) | ✅ | ❌ | ❌ | ❌ | attributes only | ✅ |
-| Include/exclude diagnostics | ✅ | ❌ | ❌ | ❌ | ❌ | partial (`--debug`) |
-| Progress reporting | ✅ (sync + async) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Cancellation | ✅ (sync + async) | n/a | n/a | n/a | ✅ | ✅ |
-| Virtual file system | ✅ (`IFileSystem` + `IFileProvider` adapter) | ✅ (`IFileProvider`, `InMemoryDirectoryInfo`) | ❌ | ❌ | n/a | n/a |
-| Diff-aware queries | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ (external `git` piping) |
-| AOT-ready | ✅ (design + CI smoke) | ✅ | ✅ | ✅ | ✅ | n/a |
-| CLI / tooling | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ (tools) |
-| Target frameworks | net10.0;net11.0 runtime/tool packages; netstandard2.0 analyzer; net10.0 MSBuild task | netstandard2.0, net462+ | netstandard1.1+ (stale) | netstandard1.3 / net8.0 | net8+ | binaries |
-
-### Additional capabilities shipped in v2.0.0
-
-- **Directory results** from the existing traversal, with directory-only patterns, negation, and
-  pruning preserved.
-- **Brace expansion** `{a,b}` with nesting, escaping, and regex exclusion.
-- **Multiple roots** with deterministic ordering and per-entry root metadata.
-- **JSON output** from the CLI, including size, timestamps, attributes, and directory state.
-- **Roslyn analyzer** (`JNQ1001`) with a safe code fix, plus an **MSBuild task** (`JNQ2001`) and
-  **SARIF 2.1.0** export for code scanning.
-- **Built-in OpenTelemetry instrumentation** (`ActivitySource`/`Meter`) without an external package.
-- **Native AOT publish/run smoke test** in CI with trimming/AOT warnings treated as errors.
-- **`IFileProvider` adapter package** for ASP.NET Core, embedded, and in-memory providers.
-
-### What the peers do better
-
-- **Microsoft.Extensions.FileSystemGlobbing** remains the default in ASP.NET Core and works over
-  `IFileProvider`/`DirectoryInfoBase`, including `InMemoryDirectoryInfo` for tests. It is glob-only,
-  path-only, and has no diagnostics; the adapter package now closes its main ecosystem advantage.
-- **DotNet.Glob** is a fast in-memory glob matcher with span support and case options; it does not
-  traverse or read ignore files, and its last stable release is old.
-- **GitignoreParserNet** implements the GitIgnore specification closely (nested files when fed
-  manually, `Accepts`/`Denies`/`Inspects`). **MAB.DotIgnore** is a simpler, older parser. Neither
-  traverses or matches other dialects.
-- **fd/ripgrep** still set the usability bar for terminal workflows: `.gitignore` awareness, hidden
-  and system filters, type filters, size/time filters, JSON output, and parallel traversal.
-
-### What Jeninnet.FileQuery does better
-
-- The **only** option in this comparison that combines three dialects with deterministic
-  precedence, traversal, metadata results, filters, diagnostics, progress, error recovery,
-  diff-aware scans, and a virtual filesystem in one pipeline.
-- **Performance discipline**: zero-allocation matching, pooled paths, a measured 10k-file ceiling,
-  cross-platform and soak baselines.
-- **Build-tool surface**: Tooling, Roslyn, and MSBuild/SARIF packages share one validation model —
-  no peer offers this.
-- **Ecosystem packaging**: CLI, VS Code extension, GitHub Action, DI, and a versioned SDK.
+- **One pipeline for three dialects** — GitIgnore, Glob, and Regex share deterministic
+  precedence (fixed dialect order, last-match-wins within a dialect, first Include across subsets)
+  instead of three separate matchers.
+- **Traversal with metadata** — directory results, entry metadata, and size/time/attribute
+  filters come out of the same walk that matches, without extra filesystem calls.
+- **Progress, cancellation, and recovery as first-class behavior** — synchronous and
+  asynchronous overloads with the same snapshot shape and counters, plus skip/retry/abort
+  policies for inaccessible entries.
+- **Explainability** — single-path matching (`IsMatch`/`Explain`) and per-entry diagnostics
+  name the deciding rule and pattern kind.
+- **Virtual filesystems** — an `IFileSystem` abstraction plus an `IFileProvider` adapter, so
+  physical, embedded, and in-memory providers share the same pipeline.
+- **Diff-aware queries** — a root-relative allow-list restricts matching and prunes
+  directories that cannot contain a listed file.
+- **Build-tool surface** — the Tooling SDK, Roslyn analyzer, and MSBuild/SARIF task share one
+  validation model.
+- **Ecosystem packaging** — CLI, VS Code extension, GitHub Action, DI registration, and a
+  versioned SDK.
+- **Performance discipline** — zero-allocation matching, pooled paths, a measured 10k-file
+  ceiling, cross-platform and soak baselines.
 
 ---
 
@@ -138,7 +104,7 @@ from returning silently.
 | MSBuild task and SARIF | P3 | **Shipped** (H-15) | `Jeninnet.FileQuery.Build`, `JNQ2001`, `SarifExporter` |
 | Watch mode | P3 | **Deferred** (H-16) | Event-loss/lifecycle risk; physical-only; revisit after Phase 6 or on demand |
 | Parallel traversal | — | **Not recommended** | Breaks deterministic ordering and can thrash network storage |
-| File-content predicates | — | **Out of scope** | Belongs to `ripgrep` and specialized search tools |
+| File-content predicates | — | **Out of scope** | Compose via paths with specialized search tools instead |
 
 ---
 
@@ -149,7 +115,8 @@ from returning silently.
 - **Native enumeration** — rejected with measurements (see
   [Native Enumeration Research](../performance/native-enumeration-research.md)).
 - **A second glob engine or a regex-to-glob converter** — keep one compiled pipeline.
-- **Built-in file-content search** — `ripgrep` wins; compose via paths instead.
+- **Built-in file-content search** — out of scope; compose via paths with specialized
+  search tools instead.
 - **Parallel traversal as a default** — determinism and predictable ordering are differentiators.
 
 ---
@@ -177,6 +144,5 @@ from returning silently.
 - Ceiling measurement: `docs/performance/native-enumeration-research.md`.
 - 1M-file measurement: `docs/performance/phase7-perf-investigation.md`.
 - Test and release evidence: `private/TESTING.md`, `private/CHANGELOG.md`.
-- Peer sources: Microsoft Learn (`Microsoft.Extensions.FileSystemGlobbing.Matcher`), DotNet.Glob
-  GitHub/NuGet, GitignoreParserNet NuGet/GitHub, MAB.DotIgnore NuGet, `fd`/`ripgrep` documentation.
+- Historical peer analysis (internal only): `private/library-capability-review.md`.
 
