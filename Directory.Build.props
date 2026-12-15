@@ -70,7 +70,15 @@
         <NeutralLanguage>nl-NL</NeutralLanguage>
 
         <!-- Single source of truth for the product version. Individual .csproj files must not
-        declare their own <Version>; FileVersion/AssemblyVersion/PackageVersion derive from it. -->
+        declare their own <Version>; FileVersion/AssemblyVersion/PackageVersion derive from it.
+        Package Version Strategy
+        1.0.0  initial release
+        1.0.1  bug fix
+        1.2.0  new features
+        1.1.1  bug fix
+        2.0.0  breaking change
+        2.1.0  new features (.NET 11 target)
+        -->
         <Version>2.1.0</Version>
         <FileVersion>$(Version)</FileVersion>
         <AssemblyVersion>$(Version)</AssemblyVersion>

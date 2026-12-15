@@ -4,14 +4,6 @@
         <OutputType>Exe</OutputType>
         <OutputPath>..\..\artifacts\</OutputPath>
         <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-        <!--
-        Package Version Strategy
-        1.0.0  initial release
-        1.2.0  new features
-        1.1.1  bug fix
-        2.0.0  breaking change
-        -->
-
         <!-- Packs as a .NET global tool: dotnet tool install -g Jeninnet.FileQuery.Tool -->
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>dotnet-filequery</ToolCommandName>
