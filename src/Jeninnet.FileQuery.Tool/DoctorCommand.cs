@@ -44,6 +44,12 @@ internal static class DoctorCommand {
             options.GlobalIgnore,
             options.Repo,
             options.Config,
+            options.Safe,
+            options.StandardExcludes,
+            options.Depth,
+            options.NoRecursive,
+            options.Symlinks,
+            options.IgnoreCase,
             options.Patterns,
             options.Gitignore,
             options.Glob,
@@ -95,8 +101,13 @@ internal static class DoctorCommand {
             return CliApplication.EXIT_USAGE;
         }
 
+        if(request!.Watch || request.CopyTo is not null) {
+            error.WriteLine("error: doctor does not support --watch or --copy-to execution modes.");
+            return CliApplication.EXIT_USAGE;
+        }
+
         var report = new Reporter(output);
-        var query = request!;
+        var query = request;
 
         if(!Directory.Exists(query.Root)) {
             report.Line($"root: {query.Root} (missing)");

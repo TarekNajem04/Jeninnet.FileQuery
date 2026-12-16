@@ -106,6 +106,10 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--count` | Write only the number of matching files. |
 | `--json` | Write one JSON object per line with path and metadata; combines with `--explain` and diff-aware queries. |
 | `--config <file>` | Load a reusable JSON query profile; explicit flags win. See [Reusable Query Profiles](query-profiles.md). |
+| `--watch` | Watch the root and print added/removed/modified matches as files change; runs until Ctrl+C. |
+| `--watch-debounce-ms <n>` | Debounce interval in milliseconds for `--watch` (default 250); requires `--watch`. |
+| `--copy-to <dir>` | Export matches to a destination directory instead of printing them. |
+| `--copy-policy <policy>` | `fail-if-exists` (default), `skip`, or `overwrite`; requires `--copy-to`. |
 
 `--no-recursive` and `--depth` are mutually exclusive.
 
@@ -141,6 +145,32 @@ dotnet-filequery --config queries/inventory.json --depth 1
 Profiles are versionable JSON files holding any query setting; explicitly supplied flags win
 over profile values. See [Reusable Query Profiles](query-profiles.md) for the schema and the
 documented examples (each executed by the test suite).
+
+### Watch mode
+
+```bash
+# Print added/removed/modified matches as the tree changes (Ctrl+C to stop)
+dotnet-filequery --root . --watch "**;!*.cs"
+dotnet-filequery --root . --watch --watch-debounce-ms 1000 "**;!*.cs"
+```
+
+Output lines are `added:`, `removed:`, and `modified:` followed by the path (absolute, or
+relative with `--relative`). A watcher error (for example a deleted root) prints an `error:`
+line and watching continues. `--watch` cannot be combined with `--count`, `--null`, `--json`,
+`--explain`, or `--copy-to`.
+
+### Exporting matches
+
+```bash
+# Copy the matched tree to a staging directory
+dotnet-filequery --root . --copy-to C:\staging\drop "**;!*.cs"
+dotnet-filequery --root . --copy-to C:\staging\drop --copy-policy overwrite "**;!*.cs"
+```
+
+Prints a one-line summary (`copied: N files, M bytes to ...`). The overwrite policy mirrors
+the library: `fail-if-exists` (default), `skip`, or `overwrite`. `--copy-to` cannot be
+combined with `--count`, `--null`, `--json`, or `--explain`. See
+[Exporting Results](exporting-results.md) for the full semantics.
 
 ### Git ignore files
 
@@ -273,7 +303,10 @@ dotnet-filequery doctor --config queries/inventory.json
 Exit code `0` means healthy, `2` means invalid usage, and `3` means the diagnosis found a
 problem (the `reason:` line names it: `missing-root`, `invalid-pattern`,
 `zero-matches-patterns`, `zero-matches-ignored`, `zero-matches-baseline`, `root-empty`).
-Unknown flags are rejected instead of being silently treated as patterns. See
+Unknown flags are rejected instead of being silently treated as patterns. `doctor` accepts
+the query options directly (`--safe`, `--standard-excludes`, `--depth`, `--no-recursive`,
+`--symlinks`, `--ignore-case`, `--repo`, `--config`, ignore-file options) but rejects the
+execution modes `--watch` and `--copy-to`. See
 [Diagnosing Queries with doctor](doctor.md).
 
 ---

@@ -46,6 +46,10 @@ namespace Jeninnet.FileQuery.Tool;
 /// <param name="Repo">The --repo value.</param>
 /// <param name="Safe">The --safe value.</param>
 /// <param name="StandardExcludes">The --standard-excludes value.</param>
+/// <param name="Watch">The --watch value.</param>
+/// <param name="WatchDebounceMs">The --watch-debounce-ms value.</param>
+/// <param name="CopyTo">The --copy-to value.</param>
+/// <param name="CopyPolicy">The --copy-policy value.</param>
 /// <param name="JsonOutput">The --json value.</param>
 internal sealed record QueryProfile(
     string[]? Patterns = null,
@@ -70,6 +74,10 @@ internal sealed record QueryProfile(
     bool? Repo = null,
     bool? Safe = null,
     bool? StandardExcludes = null,
+    bool? Watch = null,
+    int? WatchDebounceMs = null,
+    string? CopyTo = null,
+    string? CopyPolicy = null,
     bool? JsonOutput = null
 ) {
     /// <summary>

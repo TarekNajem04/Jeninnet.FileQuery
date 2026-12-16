@@ -81,6 +81,10 @@ dotnet-filequery "**;!*.log" --null | xargs -0 wc -l
 | `--repo` | off | Root the query at the enclosing Git repository and auto-load its ignore files. |
 | `--safe` | off | Follow links with cycle detection and skip inaccessible entries. |
 | `--config <file>` | | Load a reusable JSON query profile; explicit flags win. |
+| `--watch` | off | Watch the root and print added/removed/modified matches until Ctrl+C. |
+| `--watch-debounce-ms <n>` | 250 | Debounce interval in milliseconds; requires `--watch`. |
+| `--copy-to <dir>` | | Export matches to a destination directory instead of printing them. |
+| `--copy-policy <policy>` | `fail-if-exists` | `fail-if-exists`, `skip`, or `overwrite`; requires `--copy-to`. |
 | `--json` | off | Write newline-delimited JSON objects with entry metadata; conflicts with `--null` and `--count`. |
 | `--explain` | off | Write one line per file with its include/exclude outcome and reason instead of paths. |
 
@@ -90,6 +94,10 @@ dotnet-filequery --repo "**;!*.cs" --count
 
 # Saved, shareable queries
 dotnet-filequery --config queries/inventory.json
+
+# Watch for changes, or export matches to a staging directory
+dotnet-filequery --watch "**;!*.cs"
+dotnet-filequery --copy-to C:\staging\drop --copy-policy overwrite "**;!*.cs"
 ```
 
 Patterns supplied through `--gitignore`, `--glob`, or `--regex` are typed explicitly and cannot be

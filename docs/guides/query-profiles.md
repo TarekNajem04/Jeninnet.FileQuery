@@ -90,6 +90,10 @@ applies when neither the profile nor the command line sets the value:
 | `repo` | boolean | `false` | `--repo` |
 | `safe` | boolean | `false` | `--safe` |
 | `standardExcludes` | boolean | `false` | `--standard-excludes` |
+| `watch` | boolean | `false` | `--watch` |
+| `watchDebounceMs` | integer ≥ 0 | `250` | `--watch-debounce-ms` |
+| `copyTo` | string (path) | unset | `--copy-to` |
+| `copyPolicy` | `fail-if-exists`/`skip`/`overwrite` | `fail-if-exists` | `--copy-policy` |
 | `jsonOutput` | boolean | `false` | `--json` |
 
 Unknown keys fail the load on purpose, so a typo can never hide silently. There is nothing

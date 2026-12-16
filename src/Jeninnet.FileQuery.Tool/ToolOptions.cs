@@ -34,6 +34,10 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_GLOBAL_IGNORE = "--global-ignore";
     private const string OPTION_NAME_STANDARD_EXCLUDES = "--standard-excludes";
     private const string OPTION_NAME_CONFIG = "--config";
+    private const string OPTION_NAME_WATCH = "--watch";
+    private const string OPTION_NAME_WATCH_DEBOUNCE_MS = "--watch-debounce-ms";
+    private const string OPTION_NAME_COPY_TO = "--copy-to";
+    private const string OPTION_NAME_COPY_POLICY = "--copy-policy";
     private const string OPTION_NAME_REPO = "--repo";
     private const string OPTION_NAME_JSON = "--json";
 
@@ -134,6 +138,26 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the option that loads a reusable JSON query profile (command-line flags win).
     /// </summary>
     public Option<string?> Config { get; }
+
+    /// <summary>
+    /// Gets the option that watches the root and reports matched changes as they happen.
+    /// </summary>
+    public Option<bool> Watch { get; }
+
+    /// <summary>
+    /// Gets the option that sets the watch debounce interval in milliseconds. Requires <c>--watch</c>.
+    /// </summary>
+    public Option<int?> WatchDebounceMs { get; }
+
+    /// <summary>
+    /// Gets the option that exports matches to a destination directory instead of printing them.
+    /// </summary>
+    public Option<string?> CopyTo { get; }
+
+    /// <summary>
+    /// Gets the option that sets the export overwrite policy. Requires <c>--copy-to</c>.
+    /// </summary>
+    public Option<string?> CopyPolicy { get; }
 
     /// <summary>
     /// Gets the option that roots the query at the enclosing Git repository and loads its
@@ -261,6 +285,29 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ExactlyOne
         };
 
+        Watch = new Option<bool>(OPTION_NAME_WATCH) {
+            Description = "Watch the root and print added/removed/modified matches as files change. Runs until Ctrl+C.",
+            Arity = ArgumentArity.Zero
+        };
+
+        WatchDebounceMs = new Option<int?>(OPTION_NAME_WATCH_DEBOUNCE_MS) {
+            Description = "Debounce interval in milliseconds for --watch (default 250).",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+        CopyTo = new Option<string?>(OPTION_NAME_COPY_TO) {
+            Description = "Export matches to this destination directory (created when missing) instead of printing them.",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+        CopyPolicy = new Option<string?>(OPTION_NAME_COPY_POLICY) {
+            Description = "Export overwrite policy: fail-if-exists (default), skip, or overwrite. Requires --copy-to.",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
         JsonOutput = new Option<bool>(OPTION_NAME_JSON) {
             Description = "Write one JSON object per line with path and metadata; combine with --explain for outcomes and reasons.",
             Arity = ArgumentArity.Zero
@@ -293,6 +340,10 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             StandardExcludes,
             Repo,
             Config,
+            Watch,
+            WatchDebounceMs,
+            CopyTo,
+            CopyPolicy,
             JsonOutput,
         ];
 }

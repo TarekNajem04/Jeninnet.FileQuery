@@ -150,6 +150,32 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Verifies that doctor accepts the query-side options directly (--safe/--depth).
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldAcceptSafeAndDepthOptions_WhenDoctorIsRun() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--safe", "--depth", "0");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("verdict: healthy");
+        result.Output.Should().Contain("symlinks=follow-with-cycle-detection");
+    }
+
+    /// <summary>
+    /// Verifies that execution-mode flags are rejected by doctor instead of diagnosed.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenDoctorGetsCopyTo() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"));
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+    }
+
+    /// <summary>
     /// Creates the file tree used by the doctor tests.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

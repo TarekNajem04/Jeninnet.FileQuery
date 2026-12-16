@@ -58,6 +58,8 @@ found a problem (the `reason:` line names it).
 ## Boundaries
 
 - `doctor` respects `--ignore-files`, `--global-ignore`, `--repo`, `--dialect`, `--config`,
-  and typed pattern options, so the diagnosis reflects the real query configuration.
+  `--safe`, `--standard-excludes`, `--depth`, `--no-recursive`, `--symlinks`, `--ignore-case`,
+  and typed pattern options, so the diagnosis reflects the real query configuration. The
+  execution modes `--watch` and `--copy-to` are rejected with a usage error.
 - The pattern check compiles each pattern exactly as the engine would; rule-line counts are
   approximate display values (blank lines and comments excluded).

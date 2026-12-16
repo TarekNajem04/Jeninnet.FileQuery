@@ -9,6 +9,7 @@ using System.CommandLine;
 using System.Globalization;
 using Jeninnet.FileQuery.CommandLine;
 using Jeninnet.FileQuery.Enums;
+using Jeninnet.FileQuery.Export;
 
 namespace Jeninnet.FileQuery.Tool;
 
@@ -32,6 +33,10 @@ namespace Jeninnet.FileQuery.Tool;
 /// <param name="Explain">Whether per-file include/exclude explanations replace the normal output.</param>
 /// <param name="GitIgnoreFiles">The optional Git ignore-file loading settings.</param>
 /// <param name="JsonOutput">Whether results are written as one JSON object per line.</param>
+/// <param name="Watch">Whether the query watches the root and reports changes until cancelled.</param>
+/// <param name="WatchDebounce">The watch debounce interval.</param>
+/// <param name="CopyTo">The absolute export destination, or <see langword="null"/> when not exporting.</param>
+/// <param name="CopyPolicy">The export overwrite policy.</param>
 internal sealed record QueryRequest(
     string Root,
     IReadOnlyDictionary<PatternKind, IEnumerable<string>> TypedPatterns,
@@ -49,7 +54,11 @@ internal sealed record QueryRequest(
     bool IncludeUntracked,
     bool Explain,
     GitIgnoreOptions? GitIgnoreFiles,
-    bool JsonOutput
+    bool JsonOutput,
+    bool Watch,
+    TimeSpan WatchDebounce,
+    string? CopyTo,
+    FileQueryCopyPolicy CopyPolicy
 ) {
     private const string DIALECT_HYBRID = "hybrid";
     private const string DIALECT_GITIGNORE = "gitignore";
@@ -58,6 +67,10 @@ internal sealed record QueryRequest(
     private const string SYMLINKS_IGNORE = "ignore";
     private const string SYMLINKS_FOLLOW = "follow";
     private const string SYMLINKS_FOLLOW_WITH_CYCLE_DETECTION = "follow-with-cycle-detection";
+    private const string COPY_POLICY_FAIL_IF_EXISTS = "fail-if-exists";
+    private const string COPY_POLICY_SKIP = "skip";
+    private const string COPY_POLICY_OVERWRITE = "overwrite";
+    private const int DEFAULT_WATCH_DEBOUNCE_MS = 250;
     private const string INCLUDE_ALL_GITIGNORE = "!**";
     private const string INCLUDE_ALL_GLOB = "**";
     private const string INCLUDE_ALL_REGEX = ".*";
@@ -127,6 +140,20 @@ internal sealed record QueryRequest(
             return false;
         }
 
+        if(!TryReadWatchAndCopy(
+            parseResult,
+            options,
+            profile,
+            explain,
+            jsonOutput,
+            out var watch,
+            out var watchDebounce,
+            out var copyDestination,
+            out var copyPolicy,
+            out error)) {
+            return false;
+        }
+
         var typedPatterns = dialect is null
             ? BuildHybridPatterns(parseResult, options, profile)
             : BuildSpecificPatterns(parseResult, options, dialect, profile);
@@ -158,7 +185,11 @@ internal sealed record QueryRequest(
             IncludeUntracked: includeUntracked,
             Explain: explain,
             GitIgnoreFiles: gitIgnoreOptions,
-            JsonOutput: jsonOutput
+            JsonOutput: jsonOutput,
+            Watch: watch,
+            WatchDebounce: watchDebounce,
+            CopyTo: copyDestination,
+            CopyPolicy: copyPolicy
         );
 
         return true;
@@ -184,6 +215,17 @@ internal sealed record QueryRequest(
     /// <param name="profileValue">The profile value, when any.</param>
     /// <returns>The effective value, or <see langword="null"/>.</returns>
     private static string? EffectiveText(ParseResult parseResult, Option<string?> option, string? profileValue) =>
+        parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue;
+
+    /// <summary>
+    /// Resolves an effective integer value: an explicitly supplied command-line option wins,
+    /// then the profile value, otherwise <see langword="null"/>.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="option">The option definition.</param>
+    /// <param name="profileValue">The profile value, when any.</param>
+    /// <returns>The effective value, or <see langword="null"/>.</returns>
+    private static int? EffectiveInt(ParseResult parseResult, Option<int?> option, int? profileValue) =>
         parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue;
 
     /// <summary>
@@ -513,6 +555,146 @@ internal sealed record QueryRequest(
 
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// Reads and validates the watch and export options, including their conflicts with the
+    /// one-shot output modes.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
+    /// <param name="explain">Whether explain output is enabled.</param>
+    /// <param name="jsonOutput">Whether JSON output is enabled.</param>
+    /// <param name="watch">Whether watch mode is enabled.</param>
+    /// <param name="watchDebounce">The watch debounce interval.</param>
+    /// <param name="copyDestination">The absolute export destination, when exporting.</param>
+    /// <param name="copyPolicy">The export overwrite policy.</param>
+    /// <param name="error">The validation error, when any.</param>
+    /// <returns><see langword="true"/> when the values are valid.</returns>
+    private static bool TryReadWatchAndCopy(
+        ParseResult parseResult,
+        ToolOptions options,
+        QueryProfile? profile,
+        bool explain,
+        bool jsonOutput,
+        out bool watch,
+        out TimeSpan watchDebounce,
+        out string? copyDestination,
+        out FileQueryCopyPolicy copyPolicy,
+        out string? error
+    ) {
+        watch = EffectiveFlag(parseResult, options.Watch, profile?.Watch);
+        watchDebounce = TimeSpan.Zero;
+        copyDestination = null;
+        copyPolicy = FileQueryCopyPolicy.FailIfExists;
+
+        var debounceMs = EffectiveInt(parseResult, options.WatchDebounceMs, profile?.WatchDebounceMs)
+            ?? DEFAULT_WATCH_DEBOUNCE_MS;
+        var debounceExplicit = parseResult.GetResult(options.WatchDebounceMs) is { Implicit: false } ||
+            profile?.WatchDebounceMs is not null;
+        var copyToValue = EffectiveText(parseResult, options.CopyTo, profile?.CopyTo);
+        var policyExplicit = parseResult.GetResult(options.CopyPolicy) is { Implicit: false } ||
+            profile?.CopyPolicy is not null;
+        var policyValue = EffectiveText(parseResult, options.CopyPolicy, profile?.CopyPolicy);
+
+        if(debounceMs < 0) {
+            error = "--watch-debounce-ms must be zero or greater.";
+            return false;
+        }
+
+        if(debounceExplicit && !watch) {
+            error = "--watch-debounce-ms requires --watch.";
+            return false;
+        }
+
+        if(policyExplicit && string.IsNullOrWhiteSpace(copyToValue)) {
+            error = "--copy-policy requires --copy-to.";
+            return false;
+        }
+
+        var countOnly = EffectiveFlag(parseResult, options.Count, profile?.Count);
+        var nullSeparated = EffectiveFlag(parseResult, options.NullSeparated, profile?.NullSeparated);
+        var oneShotOutput = countOnly || nullSeparated || explain || jsonOutput;
+
+        if(watch && copyToValue is not null) {
+            error = "--watch cannot be combined with --copy-to.";
+            return false;
+        }
+
+        if(watch && oneShotOutput) {
+            error = "--watch cannot be combined with --count, --null, --json, or --explain.";
+            return false;
+        }
+
+        if(copyToValue is not null && oneShotOutput) {
+            error = "--copy-to cannot be combined with --count, --null, --json, or --explain.";
+            return false;
+        }
+
+        watchDebounce = TimeSpan.FromMilliseconds(debounceMs);
+
+        if(copyToValue is not null) {
+            if(!TryResolveCopyDestination(copyToValue, out copyDestination, out error)) {
+                return false;
+            }
+
+            if(!TryParseCopyPolicy(policyValue ?? COPY_POLICY_FAIL_IF_EXISTS, out copyPolicy)) {
+                error = $"Invalid --copy-policy value '{policyValue}'. Use fail-if-exists, skip, or overwrite.";
+                return false;
+            }
+        }
+
+        error = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves and validates the export destination directory.
+    /// </summary>
+    /// <param name="value">The raw destination value.</param>
+    /// <param name="destination">The absolute destination directory.</param>
+    /// <param name="error">The validation error, when any.</param>
+    /// <returns><see langword="true"/> when the destination is valid.</returns>
+    private static bool TryResolveCopyDestination(string value, out string destination, out string? error) {
+        destination = string.Empty;
+
+        try {
+            destination = Path.GetFullPath(value);
+        }
+        catch(Exception exception) when(exception is ArgumentException or NotSupportedException or PathTooLongException) {
+            error = $"Invalid --copy-to value '{value}': {exception.Message}";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Parses the export overwrite policy name.
+    /// </summary>
+    /// <param name="value">The raw option value.</param>
+    /// <param name="policy">The parsed policy.</param>
+    /// <returns><see langword="true"/> when the value is a known policy.</returns>
+    private static bool TryParseCopyPolicy(string value, out FileQueryCopyPolicy policy) {
+        if(Matches(value, COPY_POLICY_FAIL_IF_EXISTS)) {
+            policy = FileQueryCopyPolicy.FailIfExists;
+            return true;
+        }
+
+        if(Matches(value, COPY_POLICY_SKIP)) {
+            policy = FileQueryCopyPolicy.Skip;
+            return true;
+        }
+
+        if(Matches(value, COPY_POLICY_OVERWRITE)) {
+            policy = FileQueryCopyPolicy.Overwrite;
+            return true;
+        }
+
+        policy = FileQueryCopyPolicy.FailIfExists;
+        return false;
     }
 
     /// <summary>
