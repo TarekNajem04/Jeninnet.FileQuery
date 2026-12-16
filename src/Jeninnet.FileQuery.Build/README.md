@@ -7,7 +7,7 @@ Validate `FileQueryPatterns` during `dotnet build` and publish SARIF 2.1.0 diagn
 code scanning. Malformed patterns fail before compilation with `JNQ2001`; no query is executed.
 
 ```xml
-<PackageReference Include="Jeninnet.FileQuery.Build" Version="2.0.0" PrivateAssets="all" />
+<PackageReference Include="Jeninnet.FileQuery.Build" Version="2.1.0" PrivateAssets="all" />
 ```
 
 The package is build-time only: it ships the MSBuild task, the Tooling SDK, and `build/` targets

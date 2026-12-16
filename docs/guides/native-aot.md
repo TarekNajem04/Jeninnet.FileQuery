@@ -11,19 +11,22 @@ The repository validates Native AOT compatibility by publishing a real query hos
 public API, compares the results, and reads entry metadata. It exits with a non-zero code on any
 mismatch.
 
-Publish it on Linux:
+Publish it on Linux for both supported frameworks (the CI matrix covers both):
 
 ```bash
-dotnet publish src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj \
-  -c Release \
-  -r linux-x64 \
-  --self-contained true \
-  -p:PublishAot=true \
-  -p:TrimmerSingleWarn=false \
-  -p:IlcTreatWarningsAsErrors=true \
-  -o artifacts/aot
+for tfm in net10.0 net11.0; do
+  dotnet publish src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj \
+    -c Release \
+    --framework "$tfm" \
+    -r linux-x64 \
+    --self-contained true \
+    -p:PublishAot=true \
+    -p:TrimmerSingleWarn=false \
+    -p:IlcTreatWarningsAsErrors=true \
+    -o artifacts/aot/"$tfm" || exit 1;
+done
 
-./artifacts/aot/Jeninnet.FileQuery.AotSmoke
+./artifacts/aot/net10.0/Jeninnet.FileQuery.AotSmoke && ./artifacts/aot/net11.0/Jeninnet.FileQuery.AotSmoke
 ```
 
 The project sets `PublishAot`, `PublishTrimmed`, `TrimMode=full`, `InvariantGlobalization`, and
@@ -43,7 +46,7 @@ The project sets `PublishAot`, `PublishTrimmed`, `TrimMode=full`, `InvariantGlob
 
 ## Limits
 
-- CI validates `linux-x64` only. Windows and macOS use the same managed code but are not
+- CI validates `linux-x64` for both `net10.0` and `net11.0`. Windows and macOS use the same managed code but are not
   AOT-published in every build.
 - Third-party `IFileSystem` implementations are the consumer's responsibility; the built-in
   `FileSystem` is the validated implementation.

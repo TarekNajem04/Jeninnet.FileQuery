@@ -52,3 +52,26 @@ For example, `.Where(PatternKind.GitIgnore, ["**", "!keep/"]).IncludeDirectories
   because a directory's own size/timestamp does not describe its contents.
 - `RestrictToPaths` still restricts traversal; a directory is yielded only when it is an ancestor
   of an allowed path.
+
+---
+
+## Directories in exports and counts
+
+Because directories are real entries, they flow through the rest of the pipeline:
+
+```csharp
+// Count directories separately from files
+var directories = FileQuery.From(root)
+    .IncludeDirectories()
+    .ExecuteEntries()
+    .Count(static entry => entry.IsDirectory);
+
+// Recreate empty directories in a staging area (files come along automatically)
+using Jeninnet.FileQuery.Export;
+
+var result = FileQueryExport.CopyTo(
+    FileQuery.From(root).IncludeDirectories().ExecuteEntries(),
+    destination: @"C:\staging\drop");
+
+Console.WriteLine($"{result.FilesCopied} files, {result.DirectoriesCreated} directories");
+```

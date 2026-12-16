@@ -72,3 +72,32 @@ foreach (var candidate in changedPaths)
 
 Compilation uses the same pipeline as filesystem queries, including hybrid classification,
 GitIgnore negation, Glob semantics, and Regex patterns.
+
+---
+
+## Batch classification without allocation
+
+The span overload exists so hot paths (watch handlers, editor keystrokes, build tasks) never
+allocate per check. Hoist the compiled set once, then match in a tight loop:
+
+```csharp
+var allowed = FileQueryPatternSet.Compile(["**", "!generated/**"]);
+
+var dirty = 0;
+foreach (var candidate in changedPaths)
+{
+    // No intermediate string is materialized for the check itself: the path flows as a
+    // span into the matcher (the string overload of Explain is used only for misses).
+    ReadOnlySpan<char> span = candidate;
+
+    if (!allowed.IsMatch(span))
+    {
+        dirty++;
+        Console.WriteLine($"{candidate}: {allowed.Explain(candidate).Reason}");
+    }
+}
+```
+
+For design-time feedback instead of runtime checks, the same engine powers the
+[Roslyn analyzers](roslyn-analyzers.md) (`JNQ1001`) and the
+[Tooling SDK](tooling-sdk.md) (`PatternInspector.Validate` reports positions and segments).

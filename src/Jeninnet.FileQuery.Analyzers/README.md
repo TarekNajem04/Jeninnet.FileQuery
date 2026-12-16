@@ -7,7 +7,7 @@ Design-time validation for `Jeninnet.FileQuery` pattern literals. Catch malforme
 Glob, and Regex patterns while you type instead of discovering them at runtime.
 
 ```xml
-<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.0.0" PrivateAssets="all" />
+<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.1.0" PrivateAssets="all" />
 ```
 
 The package adds the analyzer and its code fix under `analyzers/dotnet/cs`; it has no runtime

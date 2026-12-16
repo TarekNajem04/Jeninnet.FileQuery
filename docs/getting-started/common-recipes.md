@@ -177,6 +177,68 @@ var files = FileQuery.From(root)
 
 `Skip`, `Retry(n)`, and `Abort` are supported.
 
+## Search the enclosing repository with zero setup
+
+```csharp
+var files = FileQueryBuilder.FromRepository(@"C:\code\my-repo\sub\dir")
+    .Where("**", "!**/*.md")
+    .Execute();
+```
+
+Roots the query at the `.git` directory, auto-loads global excludes (including
+`core.excludesFile`), `info/exclude`, and every `.gitignore`. See
+[Repository Queries](../guides/repository-queries.md).
+
+## Traverse safely with one call
+
+```csharp
+var files = FileQuery.From(root)
+    .WithSafeDefaults()
+    .Execute();
+```
+
+Cycle-safe symlinks, inaccessible entries skipped, recoverable errors skipped — without
+touching patterns, depth, or filters. Override per option afterwards; last writer wins.
+
+## Skip junk directories, keep one exception
+
+```csharp
+var files = FileQuery.From(root)
+    .WithStandardExcludes()
+    .Where("!node_modules/keep.txt")
+    .Execute();
+```
+
+## Export matches to a staging folder
+
+```csharp
+using Jeninnet.FileQuery.Export;
+
+var result = FileQueryExport.CopyTo(
+    FileQuery.From(root).Where("**", "!**/*.cs").Execute(),
+    sourceRoot: root,
+    destination: @"C:\staging\drop",
+    options: new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.FailIfExists));
+
+Console.WriteLine($"{result.FilesCopied} files, {result.BytesCopied} bytes");
+```
+
+Add `DryRun: true` to count without writing, or pass an `IProgress<FileQueryCopyProgress>`
+to report live. See [Exporting Results](../guides/exporting-results.md).
+
+## Diagnose an empty result from the terminal
+
+```bash
+dotnet-filequery doctor --root . "**;!*.md" --ignore-files
+dotnet-filequery --config queries/inventory.json
+```
+
+`doctor` prints root, ignore files, pattern validation with positions, the resolved policy,
+and names the most likely cause (`reason:` line). `--config` loads the same query from a
+shareable JSON profile; explicit flags win. See
+[Diagnosing Queries with doctor](../guides/doctor.md) and
+[Reusable Query Profiles](../guides/query-profiles.md).
+
 ---
 
 ## Related

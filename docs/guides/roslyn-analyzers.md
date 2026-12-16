@@ -9,7 +9,7 @@ unclosed character class before the query reaches the pattern compiler.
 ## Installation
 
 ```xml
-<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.0.0" PrivateAssets="all" />
+<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.1.0" PrivateAssets="all" />
 ```
 
 The package contains an analyzer and a code-fix assembly; no runtime dependency is added to your
@@ -60,6 +60,14 @@ The analyzer also understands the delimited overload:
 ```csharp
 builder.Where("*.cs;[a-]"); // JNQ1001 on the [a-] part
 ```
+
+And nested brackets, with the exact span:
+
+```csharp
+builder.Where("src/[[a-z].cs"); // JNQ1001: nested brackets are not supported
+```
+
+The diagnostic underlines the offending segment so the fix location is never a guess.
 
 ---
 

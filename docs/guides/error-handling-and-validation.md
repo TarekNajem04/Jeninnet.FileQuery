@@ -114,8 +114,19 @@ An `IFileProvider` may throw during directory enumeration. The adapter applies t
 ## Symlinks
 
 `SymlinkPolicy.Follow` performs no cycle detection. A symlink cycle can make traversal run
-indefinitely; use `FollowWithCycleDetection` for trees that may contain cycles. See
+indefinitely; use `FollowWithCycleDetection` for trees that may contain cycles, or the
+one-call `FileQueryBuilder.WithSafeDefaults()` preset (CLI: `--safe`). See
 [Traversal model](../runtime/traversal-model.md).
+
+---
+
+## Diagnosing empty results
+
+When a query returns nothing and no exception explains why, run the same query through
+`dotnet-filequery doctor`: it validates every pattern with positions, lists the ignore
+files that apply, shows the resolved policy, and names the most likely cause
+(`zero-matches-patterns`, `zero-matches-ignored`, `root-empty`, ...). See
+[Diagnosing Queries with doctor](doctor.md).
 
 ---
 
