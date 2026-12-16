@@ -100,7 +100,8 @@ token.
 
 | Situation | Exception |
 |---|---|
-| Null/empty root, too-long path, invalid path characters | `ArgumentException` / `InvalidOperationException` |
+| Null/blank root or null options | `InvalidOperationException` (current contract; normalization to argument exceptions is planned for the next major version) |
+| Invalid path characters, over-long path, malformed UNC path | `ArgumentException` |
 | Root does not exist | `DirectoryNotFoundException` at `Build()` |
 | Typed pattern conflicts with the selected matching mode | `InvalidOperationException` |
 | Invalid size/date range | `ArgumentOutOfRangeException` or `ArgumentException` |
