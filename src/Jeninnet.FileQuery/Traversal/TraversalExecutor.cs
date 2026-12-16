@@ -388,7 +388,7 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
             return true;
         }
 
-        var anchor = GetConcretePathAnchor(pattern);
+        var anchor = pattern.ConcretePathAnchor;
 
         // A broad wildcard (e.g. !** or !**/*.txt) has no concrete anchor
         // and can match inside any directory.
@@ -430,7 +430,7 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
         ReadOnlySpan<char> directoryPath,
         StringComparison comparison
     ) {
-        var anchor = GetConcretePathAnchor(pattern);
+        var anchor = pattern.ConcretePathAnchor;
 
         // A leading ** makes the pattern match at any depth; its literal anchor is
         // not a root prefix. Treat it like an unanchored pattern instead of
@@ -523,99 +523,6 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
         }
 
         return path[prefix.Length] == '/';                // proper prefix
-    }
-
-    /// <summary>
-    /// Extracts the concrete (literal-only) path prefix from a compiled pattern,
-    /// skipping any leading <c>**</c> segment and stopping at the first wildcard.
-    /// Returns an empty string for broad wildcard patterns such as <c>!**</c> or
-    /// <c>!**/*.txt</c>.
-    /// </summary>
-    /// <param name="pattern">The compiled pattern.</param>
-    private static string GetConcretePathAnchor(ICompiledPattern pattern) {
-        var sb = new StringBuilder();
-        var skipLeadingDoubleStar = true;
-        var first = true;
-        var stoppedEarly = false;      // ← track whether a wildcard/dstar broke the loop
-
-        for(var segmentIndex = 0; segmentIndex < pattern.Segments.Count; segmentIndex++) {
-            var segment = pattern.Segments[segmentIndex];
-            var isDoubleStar = IsDoubleStar(segment);
-
-            if(skipLeadingDoubleStar) {
-                if(isDoubleStar) {
-                    continue;   // skip the mandatory leading **
-                }
-
-                skipLeadingDoubleStar = false;
-            }
-
-            if(isDoubleStar) {
-                stoppedEarly = true;         // non-leading ** ends the concrete prefix
-                break;
-            }
-
-            var hasWildcard = HasWildcard(segment);
-
-            if(hasWildcard) {
-                stoppedEarly = true;         // wildcard segment ends the concrete prefix
-                break;
-            }
-
-            if(!first) {
-                sb.Append('/');
-            }
-
-            first = false;
-            AppendTokenToPath(sb, segment);
-        }
-
-        // ── KEY FIX ──────────────────────────────────────────────────────────
-        // If the loop reached the end NATURALLY (no wildcard or ** broke it),
-        // the last collected segment is a LEAF FILENAME, not a directory.
-        // Examples:
-        //   !a.txt       → [**, a.txt]         → loop ends → pop "a.txt" → ""
-        //   !sub/a.txt   → [**, sub, a.txt]    → loop ends → pop "a.txt" → "sub"
-        //   !sub/*.txt   → [**, sub, *.txt]    → breaks at wildcard → keep "sub"
-        //   !rec/**      → [**, rec, **]       → breaks at **        → keep "rec"
-        // ─────────────────────────────────────────────────────────────────────
-        if(!stoppedEarly) {
-            var built = sb.ToString();
-            var lastSlash = built.LastIndexOf('/');
-            return lastSlash < 0 ? string.Empty : built[..lastSlash];
-        }
-
-        return sb.ToString();
-
-        static bool IsDoubleStar(IReadOnlyList<IPatternToken> segment) => segment.Count == 1 && segment[0] is RecursiveWildcardToken;
-
-        // Checks whether the segment contains any wildcard token, which would prevent it from contributing to the concrete anchor.
-        static bool HasWildcard(IReadOnlyList<IPatternToken>? segment) {
-            if(segment is null) {
-                return false;
-            }
-
-            for(var tokenIndex = 0; tokenIndex < segment.Count; tokenIndex++) {
-                var token = segment[tokenIndex];
-                if(token is WildcardToken or SingleCharToken or CharacterClassToken) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        // Append literal and escaped tokens, which both contribute to the concrete anchor.
-        static void AppendTokenToPath(StringBuilder sb, IReadOnlyList<IPatternToken> segment) {
-            for(var tokenIndex = 0; tokenIndex < segment.Count; tokenIndex++) {
-                var token = segment[tokenIndex];
-                if(token is LiteralToken lit) {
-                    sb.Append(lit.Text);
-                } else if(token is EscapeToken esc) {
-                    sb.Append(esc.Escaped);
-                }
-            }
-        }
     }
 
     /// <summary>

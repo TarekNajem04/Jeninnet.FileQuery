@@ -71,7 +71,6 @@ public sealed class PatternInvariantTests {
         new EmptyPatternInvariant(),
         new ParentTraversalInvariant(),
         new RecursiveWildcardIsolationInvariant(),
-        new RecursiveWildcardRedundancyInvariant(),
 
         // Semantic
         new GitIgnorePatternInvariant(),

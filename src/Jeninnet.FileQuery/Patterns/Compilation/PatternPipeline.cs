@@ -190,7 +190,7 @@ internal sealed class PatternPipeline {
             new CurrentDirectoryInvariant(),
             new ParentTraversalInvariant(),
             new RecursiveWildcardInSegmentInvariant(), // new: catches **a, a**
-            new RecursiveWildcardRedundancyInvariant(),
+            new RecursiveWildcardIsolationInvariant(), // token-based; also rejects adjacent **/**
 
             // ---- Semantic phase ----
             // GitIgnoreImplicitRecursiveInvariant replaces both:
@@ -199,9 +199,6 @@ internal sealed class PatternPipeline {
             new GitIgnoreImplicitRecursiveInvariant(),
             new GitIgnorePatternInvariant(),
             new GlobPatternInvariant(),
-
-            // RecursiveWildcardIsolationInvariant fixed: token-based, not text-based
-            new RecursiveWildcardIsolationInvariant(),
         ]);
 
         var compilers = new PatternCompilerRegistry();
