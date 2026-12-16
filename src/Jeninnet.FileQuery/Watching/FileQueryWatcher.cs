@@ -226,11 +226,10 @@ public sealed class FileQueryWatcher : IDisposable {
 
     private void OnFileSystemEvent(object sender, FileSystemEventArgs e) => ScheduleRescan(_debounceInterval);
 
-    private void OnWatcherError(object sender, ErrorEventArgs e) {
+    private void OnWatcherError(object sender, ErrorEventArgs e) =>
         // Buffer overflow: collapse into an immediate full rescan. Individual changes inside
         // the overflow window may surface as add/remove pairs instead of precise modifications.
         ScheduleRescan(TimeSpan.Zero);
-    }
 
     private void ScheduleRescan(TimeSpan delay) {
         lock(_gate) {

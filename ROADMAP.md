@@ -189,7 +189,7 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 The following work was evaluated and deliberately left out of v2.0.0. It is tracked in its own
 group so it cannot be mistaken for release scope.
 
-- [ ] **H-16 Watch mode** *(moved to the v2.1.0 scope above; now In Progress)*:
+- [x] **H-16 Watch mode** *(moved to the v2.1.0 scope above; completed there)*:
   `FileSystemWatcher`-backed continuous queries. Prerequisites (entry metadata, single-path
   matching, `.gitignore` ingestion) are complete. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
 

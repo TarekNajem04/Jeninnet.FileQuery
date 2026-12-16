@@ -14,8 +14,8 @@ namespace Jeninnet.FileQuery.Tests.Watching;
 /// </summary>
 [TestClass]
 public class FileQueryWatcherTests {
-    private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan _stepTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan _debounce = TimeSpan.FromMilliseconds(200);
 
     private string _tempRoot = string.Empty;
 
@@ -117,7 +117,7 @@ public class FileQueryWatcherTests {
 
         File.Move(oldPath, newPath);
 
-        collector.WaitForAll(StepTimeout,
+        collector.WaitForAll(_stepTimeout,
             collected => collected.Any(c => c.Removed.Contains(oldPath)) &&
                 collected.Any(c => c.Added.Contains(newPath)));
         collector.Snapshot().Should().Contain(c => c.Removed.Contains(oldPath));
@@ -138,9 +138,9 @@ public class FileQueryWatcherTests {
             .Where(PatternKind.Glob, ["*.txt"])
             .Build();
         var query = FileQuery.CreateUnsafe(Path.Combine(_tempRoot, "no-such-dir"), template.Options);
-        using var watcher = new FileQueryWatcher(query, Debounce);
+        using var watcher = new FileQueryWatcher(query, _debounce);
 
-        FluentActions.Invoking(() => watcher.Start()).Should().Throw<DirectoryNotFoundException>();
+        FluentActions.Invoking(watcher.Start).Should().Throw<DirectoryNotFoundException>();
         watcher.IsRunning.Should().BeFalse();
     }
 
@@ -148,7 +148,7 @@ public class FileQueryWatcherTests {
     /// Tests that Stop and Dispose are safe to repeat and silence further events.
     /// </summary>
     [TestMethod]
-    public async Task Stop_ShouldSilenceEvents_WhenCalledAfterStart() {
+    public async Task Stop_ShouldSilenceEvents_WhenCalledAfterStartAsync() {
         using var collector = new WatchCollector();
         using var watcher = CreateWatcher(collector);
 
@@ -160,8 +160,8 @@ public class FileQueryWatcherTests {
         watcher.Stop();
         watcher.IsRunning.Should().BeFalse();
 
-        await File.WriteAllTextAsync(Path.Combine(_tempRoot, "late.txt"), "too late");
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        await File.WriteAllTextAsync(Path.Combine(_tempRoot, "late.txt"), "too late", TestContext.CancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.CancellationToken);
 
         collector.Snapshot().Should().BeEmpty();
         watcher.Dispose();
@@ -174,7 +174,7 @@ public class FileQueryWatcherTests {
             .Where(PatternKind.Glob, ["*.txt"])
             .Build();
 
-        var watcher = new FileQueryWatcher(query, Debounce);
+        var watcher = new FileQueryWatcher(query, _debounce);
         watcher.Changed += collector.OnChanged;
         return watcher;
     }
@@ -198,7 +198,7 @@ public class FileQueryWatcherTests {
         public WatchChangedEventArgs WaitForSingle(Func<WatchChangedEventArgs, string, bool> predicate, string expected) {
             WatchChangedEventArgs? match = null;
 
-            WaitForAll(StepTimeout, collected => collected.Any(c => {
+            WaitForAll(_stepTimeout, collected => collected.Any(c => {
                 if(predicate(c, expected)) {
                     match = c;
                     return true;
@@ -238,4 +238,9 @@ public class FileQueryWatcherTests {
             _signal.Dispose();
         }
     }
+
+    /// <summary>
+    /// Gets or sets the test context which provides information about and functionality for the current test run.
+    /// </summary>
+    public TestContext TestContext { get; set; } = null!;
 }
