@@ -128,4 +128,50 @@ public class GlobMatcherTests {
 
         matcher.Match(patterns, ctx).Should().Be(MatchOutcome.Include);
     }
+
+    /// <summary>Tests ManyStars_PathologicalNoMatch_CompletesWithFalse.</summary>
+    [TestMethod]
+    public void ManyStars_PathologicalNoMatch_CompletesWithFalse() {
+        // Classic exponential-blowup shape for naive recursive glob matchers:
+        // six stars against a long run of 'a' with no trailing 'b'. With the former
+        // recursive backtracking this does not finish in reasonable time; the iterative
+        // matcher answers immediately. Completion within the test timeout is the bound proof.
+        var matcher = CreateMatcher();
+        var patterns = Compile(["*a*a*a*a*a*a*b"]);
+        var text = new string('a', 200);
+
+        matcher.Match(patterns, CreateFileContext(path: text)).IsSuccess().Should().BeFalse();
+    }
+
+    /// <summary>Tests ManyStars_PathologicalMatch_CompletesWithTrue.</summary>
+    [TestMethod]
+    public void ManyStars_PathologicalMatch_CompletesWithTrue() {
+        var matcher = CreateMatcher();
+        var patterns = Compile(["*a*a*a*a*a*a*b"]);
+        var text = new string('a', 200) + "b";
+
+        matcher.Match(patterns, CreateFileContext(path: text)).IsSuccess().Should().BeTrue();
+    }
+
+    /// <summary>Tests ManyStars_LiteralBlocks_NoMatchAndMatch.</summary>
+    [TestMethod]
+    public void ManyStars_LiteralBlocks_NoMatchAndMatch() {
+        var matcher = CreateMatcher();
+        var patterns = Compile(["*ab*ab*ab*c"]);
+        var repeated = string.Concat(Enumerable.Repeat("ab", 100));
+
+        matcher.Match(patterns, CreateFileContext(path: repeated)).IsSuccess().Should().BeFalse();
+        matcher.Match(patterns, CreateFileContext(path: repeated + "c")).IsSuccess().Should().BeTrue();
+    }
+
+    /// <summary>Tests StarSemantics_EmptyAndSuffix.</summary>
+    [TestMethod]
+    public void StarSemantics_EmptyAndSuffix() {
+        var matcher = CreateMatcher();
+        var patterns = Compile(["a*c", "*.txt"]);
+
+        matcher.Match(patterns, CreateFileContext(path: "ac")).IsSuccess().Should().BeTrue(because: "'*' may match empty text.");
+        matcher.Match(patterns, CreateFileContext(path: "abbbc")).IsSuccess().Should().BeTrue();
+        matcher.Match(patterns, CreateFileContext(path: "a.txt.bak")).IsSuccess().Should().BeFalse(because: "the whole segment must match.");
+    }
 }
