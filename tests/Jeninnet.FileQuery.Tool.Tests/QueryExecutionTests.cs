@@ -426,9 +426,10 @@ public sealed class QueryExecutionTests {
     /// <returns>The validated query request.</returns>
     private static QueryRequest ParseRequest(params string[] args) {
         var options = new ToolOptions();
-        var command = new RootCommand();
-        command.Add(options.Safe);
-        command.Add(options.Symlinks);
+        var command = new RootCommand {
+            options.Safe,
+            options.Symlinks
+        };
 
         var parseResult = command.Parse(args);
         QueryRequest.TryCreate(parseResult, options, out var request, out _).Should().BeTrue();

@@ -99,12 +99,7 @@ public sealed class FileQueryBuilder {
     /// <returns>A builder instance used to configure the query.</returns>
     /// <exception cref="InvalidOperationException">Thrown when <paramref name="startDirectory"/> is not inside a Git working tree.</exception>
     public static FileQueryBuilder FromRepository(string startDirectory) {
-        var root = GitRepository.TryFindRoot(startDirectory);
-
-        if(root is null) {
-            throw new InvalidOperationException($"'{startDirectory}' is not inside a Git working tree.");
-        }
-
+        var root = GitRepository.TryFindRoot(startDirectory) ?? throw new InvalidOperationException($"'{startDirectory}' is not inside a Git working tree.");
         return new FileQueryBuilder(root, FileSystem.Instance)
             .UseGitIgnoreFiles(new GitIgnoreOptions { AutoDetectGlobalExcludes = true });
     }

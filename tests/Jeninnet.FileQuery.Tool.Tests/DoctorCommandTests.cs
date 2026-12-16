@@ -95,6 +95,61 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Verifies that an unknown flag is rejected instead of becoming a silent pattern.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenDoctorGetsUnknownFlag() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--bogusflag");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("Unrecognized command or argument '--bogusflag'");
+    }
+
+    /// <summary>
+    /// Verifies that doctor reports a missing profile file instead of ignoring it.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenDoctorConfigIsMissing() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--config", Path.Combine(environment.Root, "no-such-profile.json"));
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("Cannot read --config file");
+    }
+
+    /// <summary>
+    /// Verifies that doctor honors a valid profile file.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldHonorConfig_WhenDoctorGetsValidProfile() {
+        using var environment = CreateEnvironment();
+        using var profiles = new TestEnvironment();
+        var profile = WriteDoctorProfile(environment, profiles);
+
+        var result = Run("doctor", "--config", profile);
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("verdict: healthy");
+    }
+
+    /// <summary>
+    /// Writes a minimal profile for the doctor tests.
+    /// </summary>
+    /// <param name="environment">The test environment that is queried.</param>
+    /// <param name="profiles">The test environment that owns the profile file.</param>
+    /// <returns>The absolute profile path.</returns>
+    private static string WriteDoctorProfile(TestEnvironment environment, TestEnvironment profiles) {
+        var escaped = environment.Root.Replace("\\", "\\\\", StringComparison.Ordinal);
+        var path = Path.Combine(profiles.Root, "doctor.filequery.json");
+        File.WriteAllText(path, $$"""{"root": "{{escaped}}","patterns": ["**", "!**/*.txt"]}""");
+
+        return path;
+    }
+
+    /// <summary>
     /// Creates the file tree used by the doctor tests.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

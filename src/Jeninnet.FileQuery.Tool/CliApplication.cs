@@ -114,7 +114,7 @@ internal static class CliApplication {
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="patternsArgument">The positional patterns argument.</param>
     /// <returns>The offending token, or <see langword="null"/> when every pattern is valid.</returns>
-    private static string? FindUnknownOption(ParseResult parseResult, Argument<string[]> patternsArgument) {
+    internal static string? FindUnknownOption(ParseResult parseResult, Argument<string[]> patternsArgument) {
         if(parseResult.GetResult(patternsArgument) is not ArgumentResult argumentResult) {
             return null;
         }

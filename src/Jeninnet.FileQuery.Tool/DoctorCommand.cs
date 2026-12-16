@@ -36,18 +36,19 @@ internal static class DoctorCommand {
     internal static Command Create(ToolOptions options) {
         ArgumentNullException.ThrowIfNull(options);
 
-        var doctor = new Command("doctor", "Diagnose why a query matches nothing or excludes a file. Exits 0 when healthy, 3 with a reason otherwise.");
-
-        doctor.Add(options.PositionalPatterns);
-        doctor.Add(options.Root);
-        doctor.Add(options.Dialect);
-        doctor.Add(options.IgnoreFiles);
-        doctor.Add(options.GlobalIgnore);
-        doctor.Add(options.Repo);
-        doctor.Add(options.Patterns);
-        doctor.Add(options.Gitignore);
-        doctor.Add(options.Glob);
-        doctor.Add(options.RegularExpression);
+        var doctor = new Command("doctor", "Diagnose why a query matches nothing or excludes a file. Exits 0 when healthy, 3 with a reason otherwise.") {
+            options.PositionalPatterns,
+            options.Root,
+            options.Dialect,
+            options.IgnoreFiles,
+            options.GlobalIgnore,
+            options.Repo,
+            options.Config,
+            options.Patterns,
+            options.Gitignore,
+            options.Glob,
+            options.RegularExpression
+        };
         doctor.SetAction(parseResult => Execute(parseResult, options));
 
         return doctor;
@@ -65,6 +66,29 @@ internal static class DoctorCommand {
 
         var output = parseResult.InvocationConfiguration.Output;
         var error = parseResult.InvocationConfiguration.Error;
+
+        if(parseResult.Errors.Count > 0) {
+            foreach(var parseError in parseResult.Errors) {
+                error.WriteLine(parseError.Message);
+            }
+
+            return CliApplication.EXIT_USAGE;
+        }
+
+        if(parseResult.UnmatchedTokens.Count > 0) {
+            foreach(var token in parseResult.UnmatchedTokens) {
+                error.WriteLine($"error: Unrecognized command or argument '{token}'.");
+            }
+
+            return CliApplication.EXIT_USAGE;
+        }
+
+        var unknownOption = CliApplication.FindUnknownOption(parseResult, options.PositionalPatterns);
+
+        if(unknownOption is not null) {
+            error.WriteLine($"error: Unrecognized command or argument '{unknownOption}'. Use '--' before patterns that start with '-'.");
+            return CliApplication.EXIT_USAGE;
+        }
 
         if(!QueryRequest.TryCreate(parseResult, options, out var request, out var validationError)) {
             error.WriteLine($"error: {validationError}");
@@ -331,8 +355,7 @@ internal static class DoctorCommand {
     /// Creates an empty pattern set (match-all semantics).
     /// </summary>
     /// <returns>An empty typed-pattern dictionary.</returns>
-    private static Dictionary<PatternKind, IEnumerable<string>> EmptyPatterns() =>
-        new();
+    private static Dictionary<PatternKind, IEnumerable<string>> EmptyPatterns() => [];
 
     /// <summary>
     /// Returns the first match of a probe query, or <see langword="null"/> when it matches nothing.

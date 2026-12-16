@@ -21,7 +21,7 @@ public sealed class FromRepositoryTests {
         using var environment = CreateRepository();
         var start = Path.Combine(environment.Root, "sub", "deep");
 
-        string[] files = QueryFromRepository(start, environment.Root);
+        var files = QueryFromRepository(start, environment.Root);
 
         files.Should().Equal("a.txt", "sub/deep/nested.txt");
     }
@@ -67,7 +67,7 @@ public sealed class FromRepositoryTests {
         Directory.CreateDirectory(gitDirectory);
         environment.CreateFile(".git", $"gitdir: {gitDirectory}\n");
 
-        string[] files = QueryFromRepository(Path.Combine(environment.Root, "sub"), environment.Root);
+        var files = QueryFromRepository(Path.Combine(environment.Root, "sub"), environment.Root);
 
         files.Should().Equal("a.txt", "sub/keep.txt");
     }
@@ -83,7 +83,7 @@ public sealed class FromRepositoryTests {
         environment.CreateFile(".git/config", $"[core]\n\texcludesFile = {global.Abs("global-ignore")}\n");
         environment.CreateFiles("scratch.tmp", "sub/nested.tmp");
 
-        string[] files = QueryRepositoryRoot(environment);
+        var files = QueryRepositoryRoot(environment);
 
         files.Should().Equal("a.txt", "sub/deep/nested.txt");
     }
@@ -124,7 +124,7 @@ public sealed class FromRepositoryTests {
         environment.CreateFile(".git/config", $"[core]\n\texcludesFile = {global.Abs("global-ignore")}\n");
         environment.CreateFile("scratch.tmp", "visible");
 
-        string[] files = QueryFiles(environment);
+        var files = QueryFiles(environment);
 
         files.Should().Contain("scratch.tmp");
     }

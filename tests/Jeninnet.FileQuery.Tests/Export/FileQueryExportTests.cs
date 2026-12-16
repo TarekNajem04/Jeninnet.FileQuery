@@ -24,10 +24,13 @@ public sealed class FileQueryExportTests {
         var progress = new ImmediateProgress<FileQueryCopyProgress>(reported.Add);
 
         var result = FileQueryExport.CopyTo(
-            FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
-            environment.Root,
-            Path.Combine(destination.Root, "out"),
-            progress: progress);
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            options: null,
+            progress: progress,
+            cancellationToken: TestContext.CancellationToken
+        );
 
         result.DryRun.Should().BeFalse();
         result.FilesCopied.Should().Be(3);
@@ -50,10 +53,14 @@ public sealed class FileQueryExportTests {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllText(target, "stale");
 
-        FluentActions.Invoking(() => FileQueryExport.CopyTo(
-                FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
-                environment.Root,
-                Path.Combine(destination.Root, "out")))
+        FluentActions.Invoking(
+                () => FileQueryExport.CopyTo(
+                    absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+                    sourceRoot: environment.Root,
+                    destination: Path.Combine(destination.Root, "out"),
+                    cancellationToken: TestContext.CancellationToken
+                )
+            )
             .Should().Throw<IOException>();
     }
 
@@ -69,10 +76,12 @@ public sealed class FileQueryExportTests {
         File.WriteAllText(target, "stale");
 
         var result = FileQueryExport.CopyTo(
-            FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
-            environment.Root,
-            Path.Combine(destination.Root, "out"),
-            new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Skip));
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            options: new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Skip),
+            cancellationToken: TestContext.CancellationToken
+        );
 
         result.FilesCopied.Should().Be(2);
         File.ReadAllText(target).Should().Be("stale");
@@ -90,10 +99,12 @@ public sealed class FileQueryExportTests {
         File.WriteAllText(target, "stale");
 
         var result = FileQueryExport.CopyTo(
-            FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
-            environment.Root,
-            Path.Combine(destination.Root, "out"),
-            new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Overwrite));
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            options: new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Overwrite),
+            cancellationToken: TestContext.CancellationToken
+        );
 
         result.FilesCopied.Should().Be(3);
         File.ReadAllText(target).Should().Be("alpha");
@@ -109,10 +120,12 @@ public sealed class FileQueryExportTests {
         var output = Path.Combine(destination.Root, "out");
 
         var result = FileQueryExport.CopyTo(
-            FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
-            environment.Root,
-            output,
-            new FileQueryCopyOptions(DryRun: true));
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: output,
+            options: new FileQueryCopyOptions(DryRun: true),
+            cancellationToken: TestContext.CancellationToken
+        );
 
         result.DryRun.Should().BeTrue();
         result.FilesCopied.Should().Be(3);
@@ -156,8 +169,10 @@ public sealed class FileQueryExportTests {
 
         var batch = FileQueryBatch.From(FileQuery.From(first.Root), FileQuery.From(second.Root));
         var result = FileQueryExport.CopyTo(
-            batch.ExecuteEntries(cancellationToken: TestContext.CancellationToken),
-            Path.Combine(destination.Root, "out"));
+            entries: batch.ExecuteEntries(cancellationToken: TestContext.CancellationToken),
+            destination: Path.Combine(destination.Root, "out"),
+            cancellationToken: TestContext.CancellationToken
+        );
 
         result.FilesCopied.Should().Be(2);
         File.ReadAllText(Path.Combine(destination.Root, "out", "one", "a.txt")).Should().Be("first");
@@ -172,10 +187,14 @@ public sealed class FileQueryExportTests {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
 
-        FluentActions.Invoking(() => FileQueryExport.CopyTo(
-                [Path.Combine(Path.GetTempPath(), "elsewhere.txt")],
-                environment.Root,
-                Path.Combine(destination.Root, "out")))
+        FluentActions.Invoking(
+                () => FileQueryExport.CopyTo(
+                    absolutePaths: [Path.Combine(Path.GetTempPath(), "elsewhere.txt")],
+                    sourceRoot: environment.Root,
+                    destination: Path.Combine(destination.Root, "out"),
+                    cancellationToken: TestContext.CancellationToken
+                )
+            )
             .Should().Throw<ArgumentException>();
     }
 

@@ -57,7 +57,7 @@ found a problem (the `reason:` line names it).
 
 ## Boundaries
 
-- `doctor` respects `--ignore-files`, `--global-ignore`, `--repo`, `--dialect`, and typed
-  pattern options, so the diagnosis reflects the real query configuration.
+- `doctor` respects `--ignore-files`, `--global-ignore`, `--repo`, `--dialect`, `--config`,
+  and typed pattern options, so the diagnosis reflects the real query configuration.
 - The pattern check compiles each pattern exactly as the engine would; rule-line counts are
   approximate display values (blank lines and comments excluded).
