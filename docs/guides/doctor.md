@@ -31,7 +31,8 @@ reason: none
   is bounded by the safety budgets. When loading is off the section prints a hint; when the
   standard-excludes preset is on it says so; ancestor `.gitignore` files between the
   repository root and the query root are counted, and global auto-detection names the
-  effective file it resolved.
+  effective file it resolved. Sources the loader must skip — unreadable files and rule
+  lines it cannot compile — are tallied in a final `warnings:` line instead of vanishing.
 - **patterns** — every effective pattern is compiled through the same compiler the engine
   uses. Each invalid pattern is reported with its position and segment (all of them, in one
   pass), never as a bare "no results".

@@ -279,6 +279,52 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// An unreadable root ignore file is reported explicitly instead of treated as absent.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReportUnreadableRootIgnoreFile() {
+        using var environment = CreateEnvironment();
+        environment.CreateDirectory(".gitignore");
+
+        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("root .gitignore: unreadable");
+        result.Output.Should().Contain("warnings:");
+        result.Output.Should().Contain("unreadable ignore source(s) were skipped");
+    }
+
+    /// <summary>
+    /// Rule lines the loader cannot compile are counted in the warnings line.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldCountInvalidRules_WhenIgnoreFileHasUnsupportedLines() {
+        using var environment = CreateEnvironment();
+        environment.CreateFile(".gitignore", "*.log\n**a\n{a,b\n");
+
+        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("root .gitignore: 3 rule lines");
+        result.Output.Should().Contain("2 invalid rule line(s) were dropped");
+    }
+
+    /// <summary>
+    /// A directory where a nested ignore file belongs counts as an unreadable source.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldCountUnreadableNestedIgnoreFile() {
+        using var environment = CreateEnvironment();
+        environment.CreateDirectory("sub/.gitignore");
+
+        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("warnings:");
+        result.Output.Should().Contain("1 unreadable ignore source(s) were skipped");
+    }
+
+    /// <summary>
     /// Creates the file tree used by the doctor tests.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

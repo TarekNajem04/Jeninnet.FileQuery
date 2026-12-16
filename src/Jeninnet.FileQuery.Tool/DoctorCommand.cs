@@ -149,32 +149,44 @@ internal static class DoctorCommand {
             return;
         }
 
+        var stats = new IgnoreFileStats();
+
         report.Line("ignore-files: on");
 
         if(query.GitIgnoreFiles.IncludeStandardExcludes) {
             report.Line("  standard-excludes: on (curated directory preset, lowest precedence)");
         }
 
-        report.Line($"  root .gitignore: {DescribeRuleFile(Path.Combine(query.Root, ".gitignore"))}");
+        report.Line($"  root .gitignore: {DescribeRuleFile(Path.Combine(query.Root, ".gitignore"), stats, countInvalid: true)}");
 
         var repositoryRoot = GitRepository.TryFindRoot(query.Root);
 
         if(repositoryRoot is not null) {
-            var gitDirectory = ResolveGitDirectory(repositoryRoot);
-            var infoExclude = gitDirectory is null
-                ? Path.Combine(repositoryRoot, ".git", "info", "exclude")
-                : Path.Combine(gitDirectory, "info", "exclude");
-            report.Line($"  info/exclude: {DescribeRuleFile(infoExclude)}");
+            report.Line($"  info/exclude: {DescribeInfoExclude(repositoryRoot, stats)}");
 
-            var ancestors = CountAncestorIgnoreFiles(query.Root, repositoryRoot);
+            var ancestors = CountAncestorIgnoreFiles(query.Root, repositoryRoot, stats);
 
             if(ancestors > 0) {
                 report.Line($"  ancestor .gitignore files: {ancestors} files");
             }
         }
 
-        report.Line($"  nested .gitignore files: {DescribeNested(query)}");
-        report.Line($"  global: {DescribeGlobal(query)}");
+        report.Line($"  nested .gitignore files: {DescribeNested(query, stats)}");
+        report.Line($"  global: {DescribeGlobal(query, stats)}");
+
+        if(stats.Unreadable > 0 || stats.InvalidRules > 0) {
+            var parts = new List<string>();
+
+            if(stats.Unreadable > 0) {
+                parts.Add($"{stats.Unreadable} unreadable ignore source(s) were skipped");
+            }
+
+            if(stats.InvalidRules > 0) {
+                parts.Add($"{stats.InvalidRules} invalid rule line(s) were dropped by the loader");
+            }
+
+            report.Line($"  warnings: {string.Join("; ", parts)}");
+        }
     }
 
     /// <summary>
@@ -183,8 +195,9 @@ internal static class DoctorCommand {
     /// </summary>
     /// <param name="queryRoot">The absolute query root.</param>
     /// <param name="repositoryRoot">The absolute repository root.</param>
+    /// <param name="stats">The running unreadable/invalid tallies.</param>
     /// <returns>The number of ancestor ignore files found.</returns>
-    private static int CountAncestorIgnoreFiles(string queryRoot, string repositoryRoot) {
+    private static int CountAncestorIgnoreFiles(string queryRoot, string repositoryRoot, IgnoreFileStats stats) {
         var relative = Path.GetRelativePath(repositoryRoot, queryRoot).Replace('\\', '/');
 
         if(relative is "." || Path.IsPathRooted(relative) || relative.StartsWith("../", StringComparison.Ordinal)) {
@@ -196,8 +209,11 @@ internal static class DoctorCommand {
         var count = 0;
 
         for(var i = 0; i < segments.Length; i++) {
-            if(File.Exists(Path.Combine(current, ".gitignore"))) {
+            var candidate = Path.Combine(current, ".gitignore");
+
+            if(File.Exists(candidate)) {
                 count++;
+                _ = DescribeRuleFile(candidate, stats, countInvalid: true);
             }
 
             current = Path.Combine(current, segments[i]);
@@ -207,29 +223,116 @@ internal static class DoctorCommand {
     }
 
     /// <summary>
-    /// Describes a single ignore file by existence and approximate rule-line count.
+    /// Describes <c>info/exclude</c> for a repository root, resolving worktree pointers and
+    /// surfacing a pointer that cannot be read or parsed instead of a misleading "missing".
+    /// </summary>
+    /// <param name="repositoryRoot">The working-tree root.</param>
+    /// <param name="stats">The running unreadable/invalid tallies.</param>
+    /// <returns>A short human-readable description.</returns>
+    private static string DescribeInfoExclude(string repositoryRoot, IgnoreFileStats stats) {
+        var dotGit = Path.Combine(repositoryRoot, ".git");
+
+        if(File.Exists(dotGit)) {
+            var gitDirectory = ResolveGitDirectory(repositoryRoot);
+
+            if(gitDirectory is null) {
+                stats.Unreadable++;
+                return "unreadable (.git pointer)";
+            }
+
+            return DescribeRuleFile(Path.Combine(gitDirectory, "info", "exclude"), stats, countInvalid: true);
+        }
+
+        return DescribeRuleFile(Path.Combine(dotGit, "info", "exclude"), stats, countInvalid: true);
+    }
+
+    /// <summary>
+    /// Describes a single ignore file by existence and approximate rule-line count, tallying
+    /// unreadable sources and (optionally) rule lines the loader would drop as unsupported.
     /// </summary>
     /// <param name="path">The candidate ignore file path.</param>
+    /// <param name="stats">The running unreadable/invalid tallies.</param>
+    /// <param name="countInvalid">Whether to compile-check rule lines for loader support.</param>
     /// <returns>A short human-readable description.</returns>
-    private static string DescribeRuleFile(string path) {
+    private static string DescribeRuleFile(string path, IgnoreFileStats stats, bool countInvalid) {
         string[] lines;
 
         try {
             lines = File.ReadAllLines(path);
         }
-        catch(IOException) {
+        catch(FileNotFoundException) {
             return "missing";
         }
+        catch(DirectoryNotFoundException) {
+            return "missing";
+        }
+        catch(IOException) {
+            stats.Unreadable++;
+            return "unreadable";
+        }
         catch(UnauthorizedAccessException) {
+            stats.Unreadable++;
             return "unreadable";
         }
 
-        var ruleLines = lines.Count(static line => {
-            var trimmed = line.Trim();
-            return trimmed.Length > 0 && !trimmed.StartsWith('#');
-        });
+        var ruleLines = 0;
+
+        foreach(var rawLine in lines) {
+            var rule = rawLine.TrimEnd('\r');
+
+            if(rule.Length == 0 || rule[0] == '#') {
+                continue;
+            }
+
+            rule = rule.TrimEnd(' ');
+
+            if(rule.Length == 0) {
+                continue;
+            }
+
+            ruleLines++;
+
+            if(countInvalid && IsUnsupportedRule(rule)) {
+                stats.InvalidRules++;
+            }
+        }
 
         return $"{ruleLines} rule lines";
+    }
+
+    /// <summary>
+    /// Mirrors the loader's support check: a rule the engine cannot compile in specific
+    /// GitIgnore mode is dropped during loading.
+    /// </summary>
+    /// <param name="rule">The normalized rule line.</param>
+    /// <returns><see langword="true"/> when the loader would drop the rule.</returns>
+    private static bool IsUnsupportedRule(string rule) {
+        try {
+            _ = FileQueryPatternSet.Compile(
+                new PatternInput(
+                    TypedPatterns: new Dictionary<PatternKind, IEnumerable<string>> {
+                        [PatternKind.GitIgnore] = [rule]
+                    },
+                    InterpretationMode: PatternInterpretationMode.Specific),
+                PatternMatchingMode.GitIgnore);
+
+            return false;
+        }
+        catch(PatternException) {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Running tallies of ignore sources the loader skips silently, surfaced as one
+    /// <c>warnings:</c> line so divergence from Git's semantics is visible.
+    /// </summary>
+    private sealed class IgnoreFileStats {
+        /// <summary>Gets or sets the number of unreadable ignore sources skipped.</summary>
+        public int Unreadable { get; set; }
+
+        /// <summary>Gets or sets the number of rule lines dropped as unsupported.</summary>
+        public int InvalidRules { get; set; }
     }
 
     /// <summary>
@@ -239,8 +342,9 @@ internal static class DoctorCommand {
     /// budgeted probe runs.
     /// </summary>
     /// <param name="query">The validated query request (root + safety budgets).</param>
+    /// <param name="stats">The running unreadable/invalid tallies.</param>
     /// <returns>A short human-readable description.</returns>
-    private static string DescribeNested(QueryRequest query) {
+    private static string DescribeNested(QueryRequest query, IgnoreFileStats stats) {
         var root = query.Root;
         var entryCap = query.Limits?.MaxEntries ?? 100_000;
         var nested = 0;
@@ -276,12 +380,16 @@ internal static class DoctorCommand {
                 }
 
                 if(Directory.Exists(entry)) {
-                    if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
+                    if(string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                        // A directory where an ignore file belongs: the loader skips it silently.
+                        stats.Unreadable++;
+                    } else if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
                         pending.Push(entry);
                     }
                 } else if(!string.Equals(directory, root, StringComparison.Ordinal)
                     && string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
                     nested++;
+                    _ = DescribeRuleFile(entry, stats, countInvalid: true);
 
                     if(nested > MAX_NESTED_SCAN) {
                         return $"more than {MAX_NESTED_SCAN} (scan capped)";
@@ -452,12 +560,13 @@ internal static class DoctorCommand {
     /// Describes the effective global excludes configuration.
     /// </summary>
     /// <param name="query">The validated query request.</param>
+    /// <param name="stats">The running unreadable/invalid tallies.</param>
     /// <returns>A short human-readable description.</returns>
-    private static string DescribeGlobal(QueryRequest query) {
+    private static string DescribeGlobal(QueryRequest query, IgnoreFileStats stats) {
         var settings = query.GitIgnoreFiles!;
 
         if(!string.IsNullOrWhiteSpace(settings.GlobalExcludesFile)) {
-            return $"{settings.GlobalExcludesFile} ({DescribeRuleFile(settings.GlobalExcludesFile)})";
+            return $"{settings.GlobalExcludesFile} ({DescribeRuleFile(settings.GlobalExcludesFile, stats, countInvalid: true)})";
         }
 
         if(!settings.AutoDetectGlobalExcludes) {
@@ -467,12 +576,12 @@ internal static class DoctorCommand {
         var effective = ResolveEffectiveGlobalExcludes(query);
 
         if(effective is not null) {
-            return $"auto-detect on (effective: {effective} ({DescribeRuleFile(effective)}))";
+            return $"auto-detect on (effective: {effective} ({DescribeRuleFile(effective, stats, countInvalid: true)}))";
         }
 
         var repositoryRoot = GitRepository.TryFindRoot(query.Root);
         var configPath = repositoryRoot is null ? null : ResolveGitConfigPath(repositoryRoot);
-        var config = configPath is null ? "no repository" : DescribeRuleFile(configPath);
+        var config = configPath is null ? "no repository" : DescribeRuleFile(configPath, stats, countInvalid: false);
         return $"auto-detect on (repository config: {config}; XDG fallback applies when configured)";
     }
 
