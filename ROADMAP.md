@@ -208,7 +208,7 @@ before broadening scope further. Task files live in `private/Tasks/v2.1-hardenin
 - [x] **Anchor/invariant consolidation** — one anchor resolver, one `**` invariant. *(TASK-PH-01)*
 - [x] **Bound Glob backtracking** — pathological patterns get a documented bound. *(TASK-PH-02)*
 - [x] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path. *(TASK-PH-03/04)*
-- [ ] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
+- [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
 - [ ] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options. *(TASK-PH-06)*
 - [ ] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
 - [ ] **Dead scaffolding removal**, **validator exception contract** (major). *(TASK-PH-08/09)*

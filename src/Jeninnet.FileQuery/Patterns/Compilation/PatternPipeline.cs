@@ -175,34 +175,6 @@ internal sealed class PatternPipeline {
     /// </list>
     /// </para>
     /// </remarks>
-    public static PatternPipeline CreateDefault() {
-        var invariants = new PatternInvariantRegistry([
-
-            // ---- Lexical phase ----
-            new LiteralNormalizationInvariant(),
-            new RegexSyntaxInvariant(),             // fixed: strips r: prefix
-            new EmptyPatternInvariant(),
-            new GlobPathSeparatorInvariant(),        // rejects Windows-style path separators
-
-            // ---- Structural phase ----
-            new CharacterClassRangeInvariant(),
-            new CharacterClassStructureInvariant(),
-            new CurrentDirectoryInvariant(),
-            new ParentTraversalInvariant(),
-            new RecursiveWildcardInSegmentInvariant(), // new: catches **a, a**
-            new RecursiveWildcardIsolationInvariant(), // token-based; also rejects adjacent **/**
-
-            // ---- Semantic phase ----
-            // GitIgnoreImplicitRecursiveInvariant replaces both:
-            //   - the removed PatternScanner.ApplyImplicitRecursiveWildcard
-            //   - the removed GitIgnoreNegationImplicitRecursiveInvariant
-            new GitIgnoreImplicitRecursiveInvariant(),
-            new GitIgnorePatternInvariant(),
-            new GlobPatternInvariant(),
-        ]);
-
-        var compilers = new PatternCompilerRegistry();
-
-        return new PatternPipeline(invariants, compilers);
-    }
+    public static PatternPipeline CreateDefault() =>
+        new(PatternInvariantRegistry.CreateDefault(), new PatternCompilerRegistry());
 }

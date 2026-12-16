@@ -121,8 +121,12 @@ Calling `AddFileQuery()` registers the following components in the container:
 | `ITraversalPlanBuilder` | `TraversalPlanBuilder` | `Singleton` | Prepares traversal steps. |
 | `ITraversalExecutor` | `TraversalExecutor` | `Singleton` | Drives physical/virtual path discovery. |
 | `IPatternCompilerRegistry` | `PatternCompilerRegistry` | `Singleton` | Manages compilers for different dialects. |
-| `PatternInvariantRegistry` | `PatternInvariantRegistry` | `Singleton` | Regulates dialect checks (e.g., wildcards, ranges). |
-| `PatternPipeline` | `PatternPipeline` | `Singleton` | Compiles raw inputs to matcher instructions. |
+| `PatternInvariantRegistry` | `PatternInvariantRegistry` | `Singleton` | Regulates dialect checks (e.g., wildcards, ranges), seeded with the default invariant set. |
+| `PatternPipeline` | `PatternPipeline` | `Singleton` | Compiles raw inputs to matcher instructions — the instance the engine actually uses. |
+
+Registrations use `TryAdd`, so services registered **before** `AddFileQuery()` win. In
+particular, pre-registering a custom `PatternPipeline` changes how the resolved engine
+compiles patterns (the plan builder receives the container's pipeline).
 
 ---
 

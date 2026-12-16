@@ -27,12 +27,26 @@ public static class ServiceCollectionExtensions {
 
     private static void AddTraversal(this IServiceCollection services) {
         services.TryAddSingleton<IFileSystem>(FileSystem.Instance);
-        services.TryAddSingleton<ITraversalPlanBuilder, TraversalPlanBuilder>();
         services.TryAddSingleton<ITraversalExecutor, TraversalExecutor>();
+
+        // The plan builder receives the container's pipeline (registered by
+        // AddPatternCompilation), so pattern compilation runs through the DI-resolved
+        // instance instead of a static default. GetService (not Required) keeps this
+        // registration usable standalone: a missing pipeline falls back to the shared
+        // default inside the builder.
+        services.TryAddSingleton<ITraversalPlanBuilder>(sp => new TraversalPlanBuilder(
+            sp.GetRequiredService<IFileSystem>(),
+            sp.GetService<PatternPipeline>()));
     }
+
     private static void AddPatternCompilation(this IServiceCollection services) {
-        services.TryAddSingleton<PatternInvariantRegistry>();
+        // Seed the registries with the standard sets and compose the pipeline from them:
+        // the instance the engine uses is the instance consumers resolve (and may replace
+        // beforehand via TryAdd semantics).
+        services.TryAddSingleton<PatternInvariantRegistry>(_ => PatternInvariantRegistry.CreateDefault());
         services.TryAddSingleton<IPatternCompilerRegistry, PatternCompilerRegistry>();
-        services.TryAddSingleton<PatternPipeline>();
+        services.TryAddSingleton<PatternPipeline>(sp => new PatternPipeline(
+            sp.GetRequiredService<PatternInvariantRegistry>(),
+            sp.GetRequiredService<IPatternCompilerRegistry>()));
     }
 }

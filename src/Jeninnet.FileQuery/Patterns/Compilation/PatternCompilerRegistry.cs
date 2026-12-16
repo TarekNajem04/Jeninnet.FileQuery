@@ -11,7 +11,12 @@ namespace Jeninnet.FileQuery.Patterns.Compilation;
 internal sealed class PatternCompilerRegistry : IPatternCompilerRegistry {
     private readonly Dictionary<PatternKind, IPatternCompiler> _registry;
 
-    internal PatternCompilerRegistry() =>
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PatternCompilerRegistry"/> class with the
+    /// default dialect compilers. Public so Microsoft DI can activate the registration (the
+    /// class itself stays internal).
+    /// </summary>
+    public PatternCompilerRegistry() =>
         _registry = new Dictionary<PatternKind, IPatternCompiler> {
             [PatternKind.GitIgnore] = new GitIgnorePatternCompiler(),
             [PatternKind.Glob] = new GlobPatternCompiler(),

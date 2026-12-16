@@ -142,6 +142,7 @@ internal static class CompiledPatternFactory {
     /// original evaluation order.
     /// </summary>
     /// <param name="configuration">The configuration to compile.</param>
+    /// <param name="pipeline">The pipeline to compile with, or <see langword="null"/> for the shared default pipeline.</param>
     /// <remarks>
     /// <para>
     /// <strong>Performance:</strong> the previous implementation used
@@ -151,8 +152,10 @@ internal static class CompiledPatternFactory {
     /// that appends directly into one pre-allocated <see cref="List{T}"/>.
     /// </para>
     /// </remarks>
-    public static ICompiledPatternSet CompileSet(MatchingConfiguration configuration) {
+    public static ICompiledPatternSet CompileSet(MatchingConfiguration configuration, PatternPipeline? pipeline = null) {
         ArgumentNullException.ThrowIfNull(configuration);
+
+        var effectivePipeline = pipeline ?? Pipeline;
 
         // Count total patterns across all kinds to pre-size the result list.
         // This avoids list resizing during accumulation.
@@ -187,7 +190,7 @@ internal static class CompiledPatternFactory {
                 continue;
             }
 
-            var compiled = Pipeline.Compile(new ClassifiedPatternSet { Patterns = classifiedPatterns });
+            var compiled = effectivePipeline.Compile(new ClassifiedPatternSet { Patterns = classifiedPatterns });
 
             // Direct indexed loop — avoids foreach enumerator boxing over
             // the ICompiledPatternSet interface (same fix as matcher hot paths).
