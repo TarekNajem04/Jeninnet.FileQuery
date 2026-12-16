@@ -110,6 +110,16 @@ per-option last-writer-wins: an explicit setter after `WithSafeDefaults()` overr
 option, and calling `WithSafeDefaults()` again overrides it back. The CLI equivalent is
 `--safe`; an explicit `--symlinks` value wins over it.
 
+To change only the link policy without touching the strategy, use the dedicated setter
+(`WithTraversal` replaces the whole options object):
+
+```csharp
+var query = FileQuery.From(root)
+    .WithTraversal(new TraversalOptions(Strategy: TraversalStrategy.BreadthFirst))
+    .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection) // strategy preserved
+    .Build();
+```
+
 ---
 
 ## Inaccessible Directories

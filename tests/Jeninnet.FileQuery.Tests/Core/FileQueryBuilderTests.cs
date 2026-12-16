@@ -176,6 +176,50 @@ public class FileQueryBuilderTests {
         FluentActions.Invoking(() => FileQuery.From(_tempRoot).WithTraversal(null!)).Should().ThrowExactly<ArgumentNullException>();
     }
 
+    /// <summary>Tests WithSymlinkPolicy_ShouldPreserveStrategyAndRejectInvalidValues.</summary>
+    [TestMethod]
+    public void WithSymlinkPolicy_ShouldPreserveStrategyAndRejectInvalidValues() {
+        var query = FileQuery.From(_tempRoot)
+            .WithTraversal(new TraversalOptions(Strategy: TraversalStrategy.BreadthFirst))
+            .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection)
+            .Build();
+
+        query.Options.Traversal.Strategy.Should().Be(TraversalStrategy.BreadthFirst);
+        query.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+
+        FluentActions.Invoking(() => FileQuery.From(_tempRoot).WithSymlinkPolicy((SymlinkPolicy)200))
+            .Should().ThrowExactly<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Tests WithSymlinkPolicy_ShouldComposeWithWithTraversalAndSafeDefaults.</summary>
+    [TestMethod]
+    public void WithSymlinkPolicy_ShouldComposeWithWithTraversalAndSafeDefaults() {
+        var safeAfterPolicy = FileQuery.From(_tempRoot)
+            .WithSymlinkPolicy(SymlinkPolicy.Follow)
+            .WithSafeDefaults()
+            .Build();
+
+        safeAfterPolicy.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+
+        var policyAfterSafe = FileQuery.From(_tempRoot)
+            .WithSafeDefaults()
+            .WithSymlinkPolicy(SymlinkPolicy.Ignore)
+            .Build();
+
+        policyAfterSafe.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+        policyAfterSafe.Options.IgnoreInaccessible.Should().BeTrue();
+
+        var traversalAfterPolicy = FileQuery.From(_tempRoot)
+            .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection)
+            .WithTraversal(new TraversalOptions(
+                Strategy: TraversalStrategy.BreadthFirst,
+                SymlinkPolicy: SymlinkPolicy.Ignore))
+            .Build();
+
+        traversalAfterPolicy.Options.Traversal.Strategy.Should().Be(TraversalStrategy.BreadthFirst);
+        traversalAfterPolicy.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+    }
+
     /// <summary>Tests IgnoreInaccessible_ShouldUpdateOptionAndDefaultRecovery_WhenDisabled.</summary>
     [TestMethod]
     public void IgnoreInaccessible_ShouldUpdateOptionAndDefaultRecovery_WhenDisabled() {

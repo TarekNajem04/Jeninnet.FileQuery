@@ -377,6 +377,33 @@ public sealed class FileQueryBuilder {
     }
 
     /// <summary>
+    /// Configures only the symbolic-link policy, preserving the configured traversal strategy.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Unlike <see cref="WithTraversal(TraversalOptions)"/>, which replaces the whole options
+    /// object, this setter changes just <see cref="SymlinkPolicy"/>. Assignment is
+    /// last-writer-wins per option against <see cref="WithTraversal(TraversalOptions)"/> and
+    /// <see cref="WithSafeDefaults"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="policy">The symbolic-link policy to apply.</param>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="policy"/> is not a defined <see cref="SymlinkPolicy"/> value.</exception>
+    public FileQueryBuilder WithSymlinkPolicy(SymlinkPolicy policy) {
+        if(!Enum.IsDefined(policy)) {
+            throw new ArgumentOutOfRangeException(nameof(policy), policy, "Unknown symbolic-link policy.");
+        }
+
+        var current = _traversal ?? new TraversalOptions();
+        _traversal = new TraversalOptions(
+            Strategy: current.Strategy,
+            SymlinkPolicy: policy,
+            UseAsync: current.UseAsync);
+        return this;
+    }
+
+    /// <summary>
     /// Controls how character casing is handled during pattern matching.
     /// </summary>
     /// <param name="ignoreCase">
@@ -456,11 +483,7 @@ public sealed class FileQueryBuilder {
     /// </remarks>
     /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
     public FileQueryBuilder WithSafeDefaults() {
-        var current = _traversal ?? new TraversalOptions();
-        _traversal = new TraversalOptions(
-            Strategy: current.Strategy,
-            SymlinkPolicy: SymlinkPolicy.FollowWithCycleDetection,
-            UseAsync: current.UseAsync);
+        WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection);
         _ignoreInaccessible = true;
         _errorRecovery = FileQueryErrorRecoveryOptions.Skip;
         return this;

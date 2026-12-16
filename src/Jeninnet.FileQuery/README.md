@@ -380,7 +380,7 @@ for the full design.
 | `FileQueryBuilder.Where(...)` | Add untyped, typed, or delimited patterns |
 | `UsingHybrid/UsingGitIgnore/UsingGlob/UsingRegex` | Select interpretation and matching mode |
 | `IgnoreCase` / `IgnoreInaccessible` | Case and inaccessible-entry policy |
-| `WithRecursion` / `WithMaxDepth` / `WithTraversal` | Depth limit, DFS/BFS strategy, symlink policy |
+| `WithRecursion` / `WithMaxDepth` / `WithTraversal` / `WithSymlinkPolicy` | Depth limit, DFS/BFS strategy, symlink policy (policy-only setter preserves strategy) |
 | `MinSize` / `MaxSize` / `ModifiedAfter` / `ModifiedBefore` / `AttributesToSkip` | Metadata filters |
 | `UseGitIgnoreFiles` | Load Git ignore files |
 | `FileQueryBuilder.FromRepository` | Root at the enclosing Git repo with auto-loaded ignores |
