@@ -474,6 +474,7 @@ public sealed class FileQueryBuilder {
     /// <param name="limits">The safety budgets to apply.</param>
     /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="limits"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown by <see cref="Build"/> when a budget is negative.</exception>
     public FileQueryBuilder WithLimits(FileQueryLimits limits) {
         ArgumentNullException.ThrowIfNull(limits);
 

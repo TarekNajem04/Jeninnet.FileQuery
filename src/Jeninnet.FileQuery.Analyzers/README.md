@@ -41,7 +41,9 @@ var query = FileQuery.From(root)
 ```
 
 The fix rewrites `Follow` to `FollowWithCycleDetection` (reachability is unchanged; the
-cycle guard is added). `WithSafeDefaults()` is the one-call alternative.
+cycle guard is added). `WithSafeDefaults()` is the one-call alternative. The rule also
+catches standalone `TraversalOptions`/`FileQueryOptions` constructions and bare `Follow`
+identifiers imported with `using static`.
 
 The analyzer inspects constant strings passed to `FileQueryBuilder.Where`, including:
 

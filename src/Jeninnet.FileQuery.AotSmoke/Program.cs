@@ -6,6 +6,8 @@
 //
 using Jeninnet.FileQuery;
 using Jeninnet.FileQuery.Enums;
+using Jeninnet.FileQuery.Export;
+using Jeninnet.FileQuery.Watching;
 
 // Native AOT smoke test: create a controlled tree, run a real query through the
 // trimmed/AOT-compiled library, and fail the process when the result is wrong.
@@ -80,6 +82,62 @@ try {
     if(!gitIgnoreMatches.SequenceEqual(expected, StringComparer.Ordinal)) {
         await Console.Error.WriteLineAsync($"Unexpected GitIgnore matches: [{string.Join(", ", gitIgnoreMatches)}]").ConfigureAwait(false);
         return 1;
+    }
+
+    // v2.1 surfaces must also survive trimming/AOT: safe defaults + standard excludes,
+    // safety budgets, async export with timestamps, and watcher construction/lifecycle.
+    var presetQuery = FileQuery.From(root)
+        .UsingGitIgnore()
+        .WithSafeDefaults()
+        .WithStandardExcludes()
+        .Where(PatternKind.GitIgnore, ["**", "!**/*.cs"])
+        .Build();
+
+    var presetMatches = engine.Execute(presetQuery)
+        .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+        .OrderBy(static path => path, StringComparer.Ordinal)
+        .ToArray();
+
+    if(!presetMatches.SequenceEqual(expected, StringComparer.Ordinal)) {
+        await Console.Error.WriteLineAsync($"Unexpected preset matches: [{string.Join(", ", presetMatches)}]").ConfigureAwait(false);
+        return 1;
+    }
+
+    try {
+        _ = engine.Execute(FileQuery.From(root).WithLimits(new FileQueryLimits(MaxEntries: 1)).Build()).ToArray();
+        await Console.Error.WriteLineAsync("Safety budget did not trip under AOT.").ConfigureAwait(false);
+        return 1;
+    }
+    catch(FileQueryLimitExceededException) {
+        // Expected: the budget trips loudly instead of truncating.
+    }
+
+    var exportRoot = Path.Combine(Path.GetTempPath(), "jeninnet-aot-smoke-export-" + Guid.NewGuid().ToString("N"));
+
+    try {
+        var absoluteMatches = matches.Select(m => Path.Combine(root, m.Replace('/', Path.DirectorySeparatorChar))).ToArray();
+        var copy = await FileQueryExport.CopyToAsync(
+            absoluteMatches,
+            sourceRoot: root,
+            destination: exportRoot,
+            options: new FileQueryCopyOptions(PreserveTimestamps: true)).ConfigureAwait(false);
+
+        var exported = Path.Combine(exportRoot, "src", "a.cs");
+
+        var exportedText = await File.ReadAllTextAsync(exported).ConfigureAwait(false);
+
+        if(copy.FilesCopied != 2 || !File.Exists(exported) || exportedText != "class A { }") {
+            await Console.Error.WriteLineAsync("Async export with timestamps failed under AOT.").ConfigureAwait(false);
+            return 1;
+        }
+    }
+    finally {
+        Directory.Delete(exportRoot, recursive: true);
+    }
+
+    using(var watcher = new FileQueryWatcher(query)) {
+        watcher.Start();
+        watcher.Stop();
     }
 
     await Console.Out.WriteLineAsync($"AOT smoke passed: {string.Join(", ", matches)}").ConfigureAwait(false);

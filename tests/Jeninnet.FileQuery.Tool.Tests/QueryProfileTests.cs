@@ -5,6 +5,7 @@
 // Licensed under the MIT License.
 //
 using System.CommandLine;
+using Jeninnet.FileQuery.Enums;
 
 namespace Jeninnet.FileQuery.Tool.Tests;
 
@@ -150,6 +151,67 @@ public sealed class QueryProfileTests {
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo(Path.Combine("src", "c.cs"), Path.Combine("src", "nested", "d.cs"));
+    }
+
+    /// <summary>
+    /// Profile-supplied limits and export settings reach the request.
+    /// </summary>
+    [TestMethod]
+    public void Request_ShouldMapProfileLimitsAndCopySettings() {
+        using var environment = CreateEnvironment();
+        using var profiles = new TestEnvironment();
+        var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","patterns": ["!**"],"maxEntries": 7,"copyTo": "__ROOT__/out","preserveTimestamps": true}""");
+
+        var request = ParseRequest("--config", profile);
+
+        request.Limits.Should().NotBeNull();
+        request.Limits!.MaxEntries.Should().Be(7);
+        request.CopyTo.Should().NotBeNull();
+        request.PreserveTimestamps.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A profile-supplied output mode conflicts with a CLI mode exactly like CLI-vs-CLI.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldRejectProfileCountWithCliExplain() {
+        using var environment = CreateEnvironment();
+        using var profiles = new TestEnvironment();
+        var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","count": true}""");
+
+        var result = Run("--config", profile, "--explain");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("--explain cannot be combined with --count");
+    }
+
+    /// <summary>
+    /// An explicit profile <c>symlinks</c> value wins over profile <c>safe</c>, like the CLI pair.
+    /// </summary>
+    [TestMethod]
+    public void Request_ShouldLetProfileSymlinksWinOverSafe() {
+        using var environment = CreateEnvironment();
+        using var profiles = new TestEnvironment();
+        var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","safe": true,"symlinks": "ignore"}""");
+
+        var request = ParseRequest("--config", profile);
+
+        request.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+    }
+
+    /// <summary>
+    /// Profile property names are case-insensitive.
+    /// </summary>
+    [TestMethod]
+    public void Request_ShouldAcceptCaseInsensitiveProfileKeys() {
+        using var environment = CreateEnvironment();
+        using var profiles = new TestEnvironment();
+        var profile = WriteProfile(environment, profiles, """{"ROOT": "__ROOT__","MAXENTRIES": 3}""");
+
+        var request = ParseRequest("--config", profile);
+
+        request.Limits.Should().NotBeNull();
+        request.Limits!.MaxEntries.Should().Be(3);
     }
 
     /// <summary>

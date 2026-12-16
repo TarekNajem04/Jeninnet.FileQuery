@@ -220,6 +220,65 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Patterns that match nothing (while the tree has files) name the pattern cause.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldBlamePatterns_WhenPatternsMatchNothing() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--patterns", "*.txt");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
+        result.Output.Should().Contain("reason: zero-matches-patterns");
+    }
+
+    /// <summary>
+    /// The standard-excludes preset is surfaced in the ignore-files section.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReportStandardExcludes_WhenPresetIsEnabled() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--standard-excludes");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("standard-excludes: on");
+    }
+
+    /// <summary>
+    /// In a linked worktree (.git file), doctor resolves info/exclude through the gitdir pointer.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldResolveWorktreeInfoExclude_WhenGitIsAFile() {
+        using var environment = CreateEnvironment();
+        using var gitHome = new TestEnvironment();
+        var gitDirectory = Path.Combine(gitHome.Root, "main.git");
+        Directory.CreateDirectory(Path.Combine(gitDirectory, "info"));
+        File.WriteAllText(Path.Combine(gitDirectory, "info", "exclude"), "*.log\n!important.log\n");
+        File.WriteAllText(
+            Path.Combine(environment.Root, ".git"),
+            $"gitdir: {gitDirectory}\n");
+
+        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("info/exclude: 2 rule lines");
+    }
+
+    /// <summary>
+    /// The change-baseline options are accepted on the doctor command line.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldAcceptChangedSince_WhenPassedToDoctor() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--changed-since", "HEAD~1");
+
+        result.Error.Should().NotContain("Unrecognized");
+        result.ExitCode.Should().NotBe(CliApplication.EXIT_USAGE);
+    }
+
+    /// <summary>
     /// Creates the file tree used by the doctor tests.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

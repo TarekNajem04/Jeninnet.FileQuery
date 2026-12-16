@@ -49,13 +49,20 @@ public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
 
         foreach(var diagnostic in context.Diagnostics) {
             if(string.Equals(diagnostic.Id, UNSAFE_SYMLINK_DIAGNOSTIC_ID, StringComparison.Ordinal)) {
-                var memberAccess = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) as MemberAccessExpressionSyntax;
+                var diagnosticNode = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
 
-                if(memberAccess is not null) {
+                if(diagnosticNode is MemberAccessExpressionSyntax memberAccess) {
                     context.RegisterCodeFix(
                         CodeAction.Create(
                             "Use FollowWithCycleDetection",
                             cancellationToken => ApplySymlinkFixAsync(context.Document, memberAccess, cancellationToken),
+                            equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
+                        diagnostic);
+                } else if(diagnosticNode is IdentifierNameSyntax identifier) {
+                    context.RegisterCodeFix(
+                        CodeAction.Create(
+                            "Use FollowWithCycleDetection",
+                            cancellationToken => ApplyIdentifierFixAsync(context.Document, identifier, cancellationToken),
                             equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
                         diagnostic);
                 }
@@ -174,5 +181,29 @@ public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
             SyntaxFactory.IdentifierName("FollowWithCycleDetection").WithTriviaFrom(memberAccess.Name));
 
         return document.WithSyntaxRoot(root.ReplaceNode(memberAccess, replacement));
+    }
+
+    /// <summary>
+    /// Replaces a bare <c>Follow</c> identifier (imported with <c>using static</c>) with
+    /// <c>FollowWithCycleDetection</c>.
+    /// </summary>
+    /// <param name="document">The document containing the identifier.</param>
+    /// <param name="identifier">The unsafe identifier to rewrite.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private static async Task<Document> ApplyIdentifierFixAsync(
+        Document document,
+        IdentifierNameSyntax identifier,
+        CancellationToken cancellationToken
+    ) {
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+
+        if(root is null) {
+            return document;
+        }
+
+        var replacement = identifier.WithIdentifier(
+            SyntaxFactory.Identifier("FollowWithCycleDetection").WithTriviaFrom(identifier.Identifier));
+
+        return document.WithSyntaxRoot(root.ReplaceNode(identifier, replacement));
     }
 }

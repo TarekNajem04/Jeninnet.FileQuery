@@ -42,8 +42,10 @@ public static class FileQueryExport {
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The copy counts.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Thrown when a path escapes the source root or a destination entry conflicts.</exception>
+    /// <exception cref="ArgumentException">Thrown when a path escapes the source root.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="options"/> carries an undefined <see cref="FileQueryCopyPolicy"/>.</exception>
     /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
     public static FileQueryCopyResult CopyTo(
         IEnumerable<string> absolutePaths,
         string sourceRoot,
@@ -73,7 +75,9 @@ public static class FileQueryExport {
     /// <returns>The copy counts.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when an entry has no root or a path escapes it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="options"/> carries an undefined <see cref="FileQueryCopyPolicy"/>.</exception>
     /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
     public static FileQueryCopyResult CopyTo(
         IEnumerable<FileQueryEntry> entries,
         string destination,
@@ -102,7 +106,8 @@ public static class FileQueryExport {
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task producing the copy counts.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Thrown when a path escapes the source root or a destination entry conflicts.</exception>
+    /// <exception cref="ArgumentException">Thrown when a path escapes the source root.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="options"/> carries an undefined <see cref="FileQueryCopyPolicy"/>.</exception>
     /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
     /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
     public static Task<FileQueryCopyResult> CopyToAsync(
@@ -134,6 +139,7 @@ public static class FileQueryExport {
     /// <returns>A task producing the copy counts.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when an entry has no root or a path escapes it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="options"/> carries an undefined <see cref="FileQueryCopyPolicy"/>.</exception>
     /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
     /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
     public static Task<FileQueryCopyResult> CopyToAsync(
@@ -201,7 +207,7 @@ public static class FileQueryExport {
         if(Path.IsPathRooted(relative)
             || string.Equals(relative, "..", StringComparison.Ordinal)
             || relative.StartsWith("../", StringComparison.Ordinal)) {
-            throw new ArgumentException($"The path '{absolutePath}' escapes the source root '{sourceRoot}'.");
+            throw new ArgumentException($"The path '{absolutePath}' escapes the source root '{sourceRoot}'.", nameof(absolutePath));
         }
 
         return relative;
@@ -225,6 +231,8 @@ public static class FileQueryExport {
         IProgress<FileQueryCopyProgress>? progress,
         CancellationToken cancellationToken
     ) {
+        ValidatePolicy(options);
+
         if(!options.DryRun) {
             Directory.CreateDirectory(destination);
         }
@@ -240,7 +248,7 @@ public static class FileQueryExport {
             var target = Path.Combine(destination, operation.RelativePath);
 
             if(operation.IsDirectory) {
-                if(HandleExistingDirectory(target, options.Policy)) {
+                if(HandleExistingDirectory(target, options.Policy, options.DryRun)) {
                     directories++;
                     if(options.PreserveTimestamps && !options.DryRun) {
                         stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
@@ -288,6 +296,8 @@ public static class FileQueryExport {
         IProgress<FileQueryCopyProgress>? progress,
         CancellationToken cancellationToken
     ) {
+        ValidatePolicy(options);
+
         if(!options.DryRun) {
             Directory.CreateDirectory(destination);
         }
@@ -303,7 +313,7 @@ public static class FileQueryExport {
             var target = Path.Combine(destination, operation.RelativePath);
 
             if(operation.IsDirectory) {
-                if(HandleExistingDirectory(target, options.Policy)) {
+                if(HandleExistingDirectory(target, options.Policy, options.DryRun)) {
                     directories++;
                     if(options.PreserveTimestamps && !options.DryRun) {
                         stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
@@ -334,13 +344,27 @@ public static class FileQueryExport {
     }
 
     /// <summary>
+    /// Rejects undefined policy values instead of letting them fall through to
+    /// overwrite-like behavior in the per-file and per-directory policy checks.
+    /// </summary>
+    /// <param name="options">The copy options.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the policy is not a defined <see cref="FileQueryCopyPolicy"/> value.</exception>
+    private static void ValidatePolicy(FileQueryCopyOptions options) {
+        if(options.Policy is not (FileQueryCopyPolicy.FailIfExists or FileQueryCopyPolicy.Skip or FileQueryCopyPolicy.Overwrite)) {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Policy, "Unknown copy policy.");
+        }
+    }
+
+    /// <summary>
     /// Ensures a destination directory exists according to the overwrite policy.
     /// </summary>
     /// <param name="target">The destination directory path.</param>
     /// <param name="policy">The overwrite policy.</param>
-    /// <returns><see langword="true"/> when the directory was created or already existed.</returns>
+    /// <param name="dryRun">When <see langword="true"/>, predict the outcome without creating anything.</param>
+    /// <returns><see langword="true"/> when the directory was created, already existed, or (dry run) would be created.</returns>
     /// <exception cref="IOException">Thrown when a file blocks the directory or the policy forbids overwriting.</exception>
-    private static bool HandleExistingDirectory(string target, FileQueryCopyPolicy policy) {
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="policy"/> is not a defined <see cref="FileQueryCopyPolicy"/> value.</exception>
+    private static bool HandleExistingDirectory(string target, FileQueryCopyPolicy policy, bool dryRun) {
         if(File.Exists(target)) {
             throw new IOException($"Cannot create directory '{target}': a file already exists at that path.");
         }
@@ -349,11 +373,15 @@ public static class FileQueryExport {
             return policy switch {
                 FileQueryCopyPolicy.FailIfExists => throw new IOException($"The destination directory already exists: '{target}'."),
                 FileQueryCopyPolicy.Skip => false,
-                _ => true
+                FileQueryCopyPolicy.Overwrite => true,
+                _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "Unknown copy policy.")
             };
         }
 
-        Directory.CreateDirectory(target);
+        if(!dryRun) {
+            Directory.CreateDirectory(target);
+        }
+
         return true;
     }
 

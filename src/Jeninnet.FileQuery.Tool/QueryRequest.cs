@@ -36,6 +36,7 @@ namespace Jeninnet.FileQuery.Tool;
 /// <param name="WatchDebounce">The watch debounce interval.</param>
 /// <param name="CopyTo">The absolute export destination, or <see langword="null"/> when not exporting.</param>
 /// <param name="CopyPolicy">The export overwrite policy.</param>
+/// <param name="PreserveTimestamps">Whether exported files keep source timestamps.</param>
 /// <param name="Limits">The optional traversal safety budgets, or <see langword="null"/> when unbounded.</param>
 internal sealed record QueryRequest(
     string Root,
@@ -59,6 +60,7 @@ internal sealed record QueryRequest(
     TimeSpan WatchDebounce,
     string? CopyTo,
     FileQueryCopyPolicy CopyPolicy,
+    bool PreserveTimestamps,
     FileQueryLimits? Limits
 ) {
     private const string DIALECT_HYBRID = "hybrid";
@@ -151,6 +153,7 @@ internal sealed record QueryRequest(
             out var watchDebounce,
             out var copyDestination,
             out var copyPolicy,
+            out var preserveTimestamps,
             out error)) {
             return false;
         }
@@ -195,6 +198,7 @@ internal sealed record QueryRequest(
             WatchDebounce: watchDebounce,
             CopyTo: copyDestination,
             CopyPolicy: copyPolicy,
+            PreserveTimestamps: preserveTimestamps,
             Limits: limits
         );
 
@@ -370,7 +374,12 @@ internal sealed record QueryRequest(
 
         var safe = EffectiveFlag(parseResult, options.Safe, profile?.Safe);
 
-        if(safe && parseResult.GetResult(options.Symlinks) is not { Tokens.Count: > 0 }) {
+        // An explicit symlinks value wins over --safe whether it came from the CLI
+        // or from the profile; only the default falls through to the safe preset.
+        var symlinksExplicit = parseResult.GetResult(options.Symlinks) is { Tokens.Count: > 0 }
+            || !string.IsNullOrWhiteSpace(profile?.Symlinks);
+
+        if(safe && !symlinksExplicit) {
             policy = SymlinkPolicy.FollowWithCycleDetection;
         }
 
@@ -477,11 +486,13 @@ internal sealed record QueryRequest(
     ) {
         explain = EffectiveFlag(parseResult, options.Explain, profile?.Explain);
         jsonOutput = EffectiveFlag(parseResult, options.JsonOutput, profile?.JsonOutput);
+        // The conflict check must see the same effective values the request resolves
+        // below, so profile-supplied modes conflict exactly like CLI-supplied ones.
         error = GetOutputConflict(
             explain,
             jsonOutput,
-            parseResult.GetValue(options.Count),
-            parseResult.GetValue(options.NullSeparated));
+            EffectiveFlag(parseResult, options.Count, profile?.Count),
+            EffectiveFlag(parseResult, options.NullSeparated, profile?.NullSeparated));
 
         return error is null;
     }
@@ -634,6 +645,7 @@ internal sealed record QueryRequest(
     /// <param name="watchDebounce">The watch debounce interval.</param>
     /// <param name="copyDestination">The absolute export destination, when exporting.</param>
     /// <param name="copyPolicy">The export overwrite policy.</param>
+    /// <param name="preserveTimestamps">Whether exported files keep source timestamps.</param>
     /// <param name="error">The validation error, when any.</param>
     /// <returns><see langword="true"/> when the values are valid.</returns>
     private static bool TryReadWatchAndCopy(
@@ -646,12 +658,14 @@ internal sealed record QueryRequest(
         out TimeSpan watchDebounce,
         out string? copyDestination,
         out FileQueryCopyPolicy copyPolicy,
+        out bool preserveTimestamps,
         out string? error
     ) {
         watch = EffectiveFlag(parseResult, options.Watch, profile?.Watch);
         watchDebounce = TimeSpan.Zero;
         copyDestination = null;
         copyPolicy = FileQueryCopyPolicy.FailIfExists;
+        preserveTimestamps = EffectiveFlag(parseResult, options.PreserveTimestamps, profile?.PreserveTimestamps);
 
         var debounceMs = EffectiveInt(parseResult, options.WatchDebounceMs, profile?.WatchDebounceMs)
             ?? DEFAULT_WATCH_DEBOUNCE_MS;
@@ -662,8 +676,8 @@ internal sealed record QueryRequest(
             profile?.CopyPolicy is not null;
         var policyValue = EffectiveText(parseResult, options.CopyPolicy, profile?.CopyPolicy);
 
-        if(debounceMs < 0) {
-            error = "--watch-debounce-ms must be zero or greater.";
+        if(debounceMs <= 0) {
+            error = "--watch-debounce-ms must be greater than zero.";
             return false;
         }
 
@@ -674,6 +688,11 @@ internal sealed record QueryRequest(
 
         if(policyExplicit && string.IsNullOrWhiteSpace(copyToValue)) {
             error = "--copy-policy requires --copy-to.";
+            return false;
+        }
+
+        if(preserveTimestamps && string.IsNullOrWhiteSpace(copyToValue)) {
+            error = "--preserve-timestamps requires --copy-to.";
             return false;
         }
 

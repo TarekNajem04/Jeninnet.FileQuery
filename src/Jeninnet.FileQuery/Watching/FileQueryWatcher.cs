@@ -114,7 +114,8 @@ public sealed class FileQueryWatcher : IDisposable {
 
     /// <summary>
     /// Raised when a rescan fails (for example, the root was deleted). Watching continues;
-    /// the next filesystem notification retries the rescan.
+    /// the next filesystem notification retries the rescan. Handlers run on a thread-pool
+    /// thread; a handler must return promptly and must not throw.
     /// </summary>
     public event EventHandler<WatcherErrorEventArgs>? Error;
 

@@ -105,6 +105,49 @@ public sealed class SafeDefaultsTests {
     }
 
     /// <summary>
+    /// The preset applies on the async path: a cyclic tree terminates with each file once.
+    /// </summary>
+    [TestMethod]
+    public async Task WithSafeDefaults_Async_TerminatesOnCyclicTreeAsync() {
+        using var environment = new TestEnvironment();
+        var dirA = environment.CreateDirectory("a");
+        environment.CreateFile("a/file1.txt");
+        Directory.CreateSymbolicLink(Path.Combine(dirA, "link_to_a"), dirA);
+        var results = new List<string>();
+
+        await foreach(var result in FileQueryBuilder.From(environment.Root)
+                           .WithSafeDefaults()
+                           .ExecuteAsync(TestContext.CancellationToken)
+                           .ConfigureAwait(false)) {
+            results.Add(result);
+        }
+
+        results.Should().HaveCount(1);
+        results[0].Should().EndWith("file1.txt");
+    }
+
+    /// <summary>
+    /// The preset and the policy setter preserve an explicitly configured <c>UseAsync</c> flag.
+    /// </summary>
+    [TestMethod]
+    public void PolicySetters_PreserveUseAsyncFlag() {
+        using var environment = new TestEnvironment();
+
+        var preset = FileQueryBuilder.From(environment.Root)
+            .WithTraversal(new TraversalOptions(UseAsync: false))
+            .WithSafeDefaults()
+            .Build();
+        var setter = FileQueryBuilder.From(environment.Root)
+            .WithTraversal(new TraversalOptions(UseAsync: false))
+            .WithSymlinkPolicy(SymlinkPolicy.Ignore)
+            .Build();
+
+        preset.Options.Traversal.UseAsync.Should().BeFalse();
+        setter.Options.Traversal.UseAsync.Should().BeFalse();
+        setter.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+    }
+
+    /// <summary>
     /// Gets or sets the test context, which provides information about the current test run.
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>

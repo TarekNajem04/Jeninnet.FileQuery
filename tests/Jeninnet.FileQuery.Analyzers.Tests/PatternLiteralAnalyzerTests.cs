@@ -205,6 +205,81 @@ public sealed class PatternLiteralAnalyzerTests {
     }
 
     /// <summary>
+    /// A standalone <c>TraversalOptions</c> construction selecting <c>Follow</c> is reported
+    /// even when it never flows through the builder.
+    /// </summary>
+    [TestMethod]
+    public async Task Analyzer_Reports_StandaloneTraversalOptionsFollowAsync() {
+        var source = Compose("_ = new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow);");
+
+        var diagnostics = await AnalyzerTestHost.GetDiagnosticsAsync(source);
+
+        diagnostics.Should().HaveCount(1);
+        diagnostics[0].Id.Should().Be(PatternLiteralAnalyzer.UnsafeSymlinkPolicyDiagnosticId);
+    }
+
+    /// <summary>
+    /// A bare <c>Follow</c> identifier imported with <c>using static</c> is reported in options
+    /// constructions.
+    /// </summary>
+    [TestMethod]
+    public async Task Analyzer_Reports_UsingStaticFollowAsync() {
+        const string source = """
+            using Jeninnet.FileQuery.Traversal;
+            using static Jeninnet.FileQuery.Enums.SymlinkPolicy;
+
+            public static class Consumer
+            {
+                public static void Use()
+                {
+                    _ = new TraversalOptions(SymlinkPolicy: Follow);
+                }
+            }
+            """;
+
+        var diagnostics = await AnalyzerTestHost.GetDiagnosticsAsync(source);
+
+        diagnostics.Should().HaveCount(1);
+        diagnostics[0].Id.Should().Be(PatternLiteralAnalyzer.UnsafeSymlinkPolicyDiagnosticId);
+    }
+
+    /// <summary>
+    /// The code fix rewrites <c>Follow</c> inside an options construction.
+    /// </summary>
+    [TestMethod]
+    public async Task CodeFix_ReplacesFollowInsideOptionsConstructionAsync() {
+        var source = Compose("_ = new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow);");
+
+        var fixedSource = await AnalyzerTestHost.ApplyFirstFixAsync(source);
+
+        fixedSource.Should().Contain("SymlinkPolicy.FollowWithCycleDetection)");
+        fixedSource.Should().NotContain("SymlinkPolicy.Follow)");
+    }
+
+    /// <summary>
+    /// The code fix rewrites a bare using-static <c>Follow</c> identifier.
+    /// </summary>
+    [TestMethod]
+    public async Task CodeFix_ReplacesUsingStaticFollowAsync() {
+        const string source = """
+            using Jeninnet.FileQuery.Traversal;
+            using static Jeninnet.FileQuery.Enums.SymlinkPolicy;
+
+            public static class Consumer
+            {
+                public static void Use()
+                {
+                    _ = new TraversalOptions(SymlinkPolicy: Follow);
+                }
+            }
+            """;
+
+        var fixedSource = await AnalyzerTestHost.ApplyFirstFixAsync(source);
+
+        fixedSource.Should().Contain("SymlinkPolicy: FollowWithCycleDetection");
+    }
+
+    /// <summary>
     /// Builds a compilable source file around a method body statement.
     /// </summary>
     /// <param name="body">The statement to insert.</param>

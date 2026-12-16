@@ -25,7 +25,8 @@ public static class GitRepository {
     /// </summary>
     /// <param name="startDirectory">The directory to start searching from.</param>
     /// <returns>The absolute repository root, or <see langword="null"/> when the directory is not inside a Git working tree.</returns>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="startDirectory"/> is null, empty, or whitespace.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="startDirectory"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="startDirectory"/> is empty or whitespace.</exception>
     public static string? TryFindRoot(string startDirectory) {
         ArgumentException.ThrowIfNullOrWhiteSpace(startDirectory);
 

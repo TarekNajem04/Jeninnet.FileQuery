@@ -37,6 +37,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_WATCH_DEBOUNCE_MS = "--watch-debounce-ms";
     private const string OPTION_NAME_COPY_TO = "--copy-to";
     private const string OPTION_NAME_COPY_POLICY = "--copy-policy";
+    private const string OPTION_NAME_PRESERVE_TIMESTAMPS = "--preserve-timestamps";
     private const string OPTION_NAME_MAX_ENTRIES = "--max-entries";
     private const string OPTION_NAME_MAX_BYTES = "--max-bytes";
     private const string OPTION_NAME_MAX_DURATION_SECONDS = "--max-duration-seconds";
@@ -160,6 +161,11 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the option that sets the export overwrite policy. Requires <c>--copy-to</c>.
     /// </summary>
     public Option<string?> CopyPolicy { get; }
+
+    /// <summary>
+    /// Gets the option that preserves source timestamps on exported files. Requires <c>--copy-to</c>.
+    /// </summary>
+    public Option<bool> PreserveTimestamps { get; }
 
     /// <summary>
     /// Gets the option that bounds the number of entries examined during traversal.
@@ -325,6 +331,10 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ExactlyOne
         };
 
+        PreserveTimestamps = new Option<bool>(OPTION_NAME_PRESERVE_TIMESTAMPS) {
+            Description = "Preserve source timestamps on exported files and recreated directories. Requires --copy-to."
+        };
+
         MaxEntries = new Option<long?>(OPTION_NAME_MAX_ENTRIES) {
             Description = "Maximum number of entries to examine before failing (safety budget).",
             DefaultValueFactory = static _ => default,
@@ -379,6 +389,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             WatchDebounceMs,
             CopyTo,
             CopyPolicy,
+            PreserveTimestamps,
             MaxEntries,
             MaxBytes,
             MaxDurationSeconds,

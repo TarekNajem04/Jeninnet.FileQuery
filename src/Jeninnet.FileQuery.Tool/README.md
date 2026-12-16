@@ -76,15 +76,16 @@ dotnet-filequery "**;!*.log" --null | xargs -0 wc -l
 | `--changed-since-date <timestamp>` | | Limit the query to files changed since an ISO 8601 timestamp. |
 | `--no-untracked` | off | Exclude untracked files from a change-set query. |
 | `--ignore-files` | off | Load root/nested `.gitignore` files and `.git/info/exclude`. |
-| `--global-ignore <path>` | | Add an optional global Git ignore file. |
+| `--global-ignore <path>` | | Add an optional global Git ignore file; requires `--ignore-files`, `--repo`, or `--standard-excludes`. |
 | `--standard-excludes` | off | Exclude the curated junk-directory set; implies ignore-file loading. |
 | `--repo` | off | Root the query at the enclosing Git repository and auto-load its ignore files. |
 | `--safe` | off | Follow links with cycle detection and skip inaccessible entries. |
 | `--config <file>` | | Load a reusable JSON query profile; explicit flags win. |
-| `--watch` | off | Watch the root and print added/removed/modified matches until Ctrl+C. |
-| `--watch-debounce-ms <n>` | 250 | Debounce interval in milliseconds; requires `--watch`. |
+| `--watch` | off | Watch the root; prints a `watching:` line, then added/removed/modified matches until Ctrl+C. |
+| `--watch-debounce-ms <n>` | 250 | Debounce interval in milliseconds (minimum 1); requires `--watch`. |
 | `--copy-to <dir>` | | Export matches to a destination directory instead of printing them. |
 | `--copy-policy <policy>` | `fail-if-exists` | `fail-if-exists`, `skip`, or `overwrite`; requires `--copy-to`. |
+| `--preserve-timestamps` | off | Keep source modification times on exported files; requires `--copy-to`. |
 | `--max-entries <n>` | unlimited | Maximum entries examined before failing (safety budget). |
 | `--max-bytes <n>` | unlimited | Maximum total size of matched files before failing (safety budget). |
 | `--max-duration-seconds <n>` | unlimited | Maximum traversal duration in seconds before failing (safety budget). |
@@ -147,7 +148,7 @@ This is the mode used by the [VS Code extension](https://github.com/TarekNajem04
 (root, ignore files, pattern positions, resolved policy, bounded probe) and a
 machine-readable `reason:` line. Exit `0` means healthy, `2` invalid usage, `3` a diagnosed
 problem (`missing-root`, `invalid-pattern`, `zero-matches-patterns`, `zero-matches-ignored`,
-`zero-matches-baseline`, `root-empty`):
+`zero-matches-baseline`, `root-empty`, `probe-error`, `limit-exceeded`):
 
 ```bash
 dotnet-filequery doctor --root . "**;!*.md" --ignore-files

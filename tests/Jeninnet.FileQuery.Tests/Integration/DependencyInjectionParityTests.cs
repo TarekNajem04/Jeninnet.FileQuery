@@ -116,6 +116,47 @@ public sealed class DependencyInjectionParityTests {
     }
 
     /// <summary>
+    /// Tests that calling AddFileQuery twice keeps TryAdd singleton semantics.
+    /// </summary>
+    [TestMethod]
+    public void AddFileQuery_CalledTwice_KeepsSingletonEngine() {
+        var services = new ServiceCollection();
+        services.AddFileQuery();
+        services.AddFileQuery();
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IFileQueryEngine>()
+            .Should().BeSameAs(provider.GetRequiredService<IFileQueryEngine>());
+        provider.GetRequiredService<PatternPipeline>().Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a consumer-supplied pipeline is also used on the async engine path.
+    /// </summary>
+    [TestMethod]
+    public async Task AddFileQuery_CustomPipeline_IsUsedOnAsyncPathAsync() {
+        using var env = new TestEnvironment();
+        env.CreateFile("a.txt", "x");
+
+        var customPipeline = new PatternPipeline(
+            new PatternInvariantRegistry([]),
+            new PatternCompilerRegistry());
+
+        var services = new ServiceCollection();
+        services.AddSingleton(customPipeline);
+        services.AddFileQuery();
+
+        await using var provider = services.BuildServiceProvider();
+        var engine = provider.GetRequiredService<IFileQueryEngine>();
+        var query = FileQuery.From(env.Root).Where("**/**").Build();
+
+        var results = await engine.ExecuteAsync(query, TestContext.CancellationToken)
+            .ToListAsync(TestContext.CancellationToken);
+        results.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// Gets or sets the test context.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;

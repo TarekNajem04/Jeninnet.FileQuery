@@ -129,6 +129,79 @@ public sealed class FromRepositoryTests {
     }
 
     /// <summary>
+    /// <see cref="GitRepository.TryFindRoot"/> rejects null and whitespace start directories.
+    /// </summary>
+    [TestMethod]
+    public void TryFindRoot_RejectsNullAndWhitespace() {
+        FluentActions.Invoking(() => GitRepository.TryFindRoot(null!))
+            .Should().ThrowExactly<ArgumentNullException>();
+        FluentActions.Invoking(() => GitRepository.TryFindRoot("   "))
+            .Should().ThrowExactly<ArgumentException>();
+    }
+
+    /// <summary>
+    /// A relative worktree <c>gitdir:</c> target resolves against the working-tree root.
+    /// </summary>
+    [TestMethod]
+    public void FromRepository_SupportsRelativeWorktreePointer() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".gitignore", "*.log\n");
+        environment.CreateFiles("a.txt", "sub/drop.log", "sub/keep.txt");
+        Directory.CreateDirectory(Path.Combine(environment.Root, "real-git"));
+        environment.CreateFile(".git", "gitdir: real-git\n");
+
+        var files = QueryFromRepository(Path.Combine(environment.Root, "sub"), environment.Root);
+
+        files.Should().Equal("a.txt", "sub/keep.txt");
+    }
+
+    /// <summary>
+    /// A malformed worktree pointer does not stop discovery from continuing upward.
+    /// </summary>
+    [TestMethod]
+    public void FromRepository_MalformedPointer_ContinuesUpward() {
+        using var environment = CreateRepository();
+        environment.CreateFile("sub/.git", "not-a-pointer\n");
+        environment.CreateFile("sub/inner.txt", "inner");
+
+        var files = QueryFromRepository(Path.Combine(environment.Root, "sub"), environment.Root);
+
+        files.Should().Equal("a.txt", "sub/deep/nested.txt", "sub/inner.txt");
+    }
+
+    /// <summary>
+    /// A quoted <c>core.excludesFile</c> value is unquoted before loading.
+    /// </summary>
+    [TestMethod]
+    public void AutoDetect_LoadsQuotedCoreExcludesFile() {
+        using var environment = CreateRepository();
+        using var global = new TestEnvironment();
+        global.CreateFile("global-ignore", "*.tmp\n");
+        environment.CreateFile(".git/config", $"[core]\n\texcludesFile = \"{global.Abs("global-ignore")}\"\n");
+        environment.CreateFiles("scratch.tmp", "sub/nested.tmp");
+
+        var files = QueryRepositoryRoot(environment);
+
+        files.Should().Equal("a.txt", "sub/deep/nested.txt");
+    }
+
+    /// <summary>
+    /// A configured-but-missing global excludes file falls through without failing the query.
+    /// </summary>
+    [TestMethod]
+    public void AutoDetect_MissingConfiguredFile_FallsThrough() {
+        using var environment = CreateRepository();
+        using var global = new TestEnvironment();
+        environment.CreateFile(".git/config", $"[core]\n\texcludesFile = {global.Abs("no-such-file")}\n");
+        environment.CreateFile("scratch.tmp", "visible");
+
+        var files = QueryRepositoryRoot(environment);
+
+        files.Should().Contain("scratch.tmp");
+        files.Should().Contain("a.txt");
+    }
+
+    /// <summary>
     /// Creates a repository tree with a root ignore file and a nested directory.
     /// </summary>
     /// <returns>The initialized test environment.</returns>
@@ -192,6 +265,7 @@ public sealed class FromRepositoryTests {
     private static bool IsMetadata(string path) =>
         string.Equals(path, ".git", StringComparison.Ordinal) ||
         path.StartsWith(".git/", StringComparison.Ordinal) ||
+        path.EndsWith("/.git", StringComparison.Ordinal) ||
         string.Equals(path, ".gitignore", StringComparison.Ordinal) ||
         path.EndsWith("/.gitignore", StringComparison.Ordinal) ||
         string.Equals(path, ".git/config", StringComparison.Ordinal);

@@ -52,7 +52,7 @@ Jeninnet.FileQuery replaces it with a **compile-then-execute** pipeline:
 dotnet add package Jeninnet.FileQuery
 ```
 
-Requires .NET 10 or later.
+Targets `net10.0` and `net11.0` (.NET 10 baseline).
 
 ---
 

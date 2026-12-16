@@ -1,7 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.CommandLine;
@@ -135,6 +135,124 @@ public sealed class WatchCopyTests {
         var exitCode = await runTask.ConfigureAwait(false);
         exitCode.Should().Be(0);
         output.ToString().Should().Contain("new.cs");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--copy-policy skip</c> leaves existing destination files untouched.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldSkipExistingCopies_WhenCopyPolicyIsSkip() {
+        using var environment = CreateEnvironment();
+        using var destination = new TestEnvironment();
+        var output = Path.Combine(destination.Root, "out");
+        var target = Path.Combine(output, "src", "c.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllText(target, "stale");
+
+        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "skip");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("copied: 1 files");
+        File.ReadAllText(target).Should().Be("stale");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--copy-policy overwrite</c> replaces existing destination files.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldOverwriteExistingCopies_WhenCopyPolicyIsOverwrite() {
+        using var environment = CreateEnvironment();
+        using var destination = new TestEnvironment();
+        var output = Path.Combine(destination.Root, "out");
+        var target = Path.Combine(output, "src", "c.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllText(target, "stale");
+
+        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "overwrite");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("copied: 2 files");
+        File.ReadAllText(target).Should().Be("class C1");
+    }
+
+    /// <summary>
+    /// Verifies that an unknown <c>--copy-policy</c> value is a usage error.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenCopyPolicyIsInvalid() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--copy-policy", "bogus");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("Invalid --copy-policy value");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--copy-to</c> conflicts with <c>--json</c> as well as <c>--count</c>.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenCopyToIsCombinedWithJson() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--json");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("--copy-to cannot be combined");
+    }
+
+    /// <summary>
+    /// Verifies that a zero watch debounce is a usage error, not a runtime failure.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenDebounceIsZero() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--watch", "--watch-debounce-ms", "0");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("greater than zero");
+    }
+
+    /// <summary>
+    /// Verifies that a valid watch debounce reaches the request.
+    /// </summary>
+    [TestMethod]
+    public void Request_ShouldMapWatchDebounce() {
+        var request = ParseRequest("--watch", "--watch-debounce-ms", "42");
+
+        request.Watch.Should().BeTrue();
+        request.WatchDebounce.Should().Be(TimeSpan.FromMilliseconds(42));
+    }
+
+    /// <summary>
+    /// Verifies that <c>--preserve-timestamps</c> keeps source modification times on copies.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldPreserveTimestamps_WhenFlagIsUsed() {
+        using var environment = CreateEnvironment();
+        using var destination = new TestEnvironment();
+        var output = Path.Combine(destination.Root, "out");
+        var stamp = new DateTime(2020, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(environment.Root, "src", "c.cs"), stamp);
+
+        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--preserve-timestamps");
+
+        result.ExitCode.Should().Be(0);
+        File.GetLastWriteTimeUtc(Path.Combine(output, "src", "c.cs")).Should().Be(stamp);
+    }
+
+    /// <summary>
+    /// Verifies that <c>--preserve-timestamps</c> requires <c>--copy-to</c>.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenPreserveTimestampsIsUsedAlone() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--preserve-timestamps");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("--preserve-timestamps requires --copy-to");
     }
 
     /// <summary>

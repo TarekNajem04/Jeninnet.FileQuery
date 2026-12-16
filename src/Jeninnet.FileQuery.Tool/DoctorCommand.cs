@@ -55,7 +55,10 @@ internal static class DoctorCommand {
             options.Patterns,
             options.Gitignore,
             options.Glob,
-            options.RegularExpression
+            options.RegularExpression,
+            options.ChangedSince,
+            options.ChangedSinceDate,
+            options.NoUntracked
         };
         doctor.SetAction(parseResult => Execute(parseResult, options));
 
@@ -147,12 +150,21 @@ internal static class DoctorCommand {
         }
 
         report.Line("ignore-files: on");
+
+        if(query.GitIgnoreFiles.IncludeStandardExcludes) {
+            report.Line("  standard-excludes: on (curated directory preset, lowest precedence)");
+        }
+
         report.Line($"  root .gitignore: {DescribeRuleFile(Path.Combine(query.Root, ".gitignore"))}");
 
         var repositoryRoot = GitRepository.TryFindRoot(query.Root);
 
         if(repositoryRoot is not null) {
-            report.Line($"  info/exclude: {DescribeRuleFile(Path.Combine(repositoryRoot, ".git", "info", "exclude"))}");
+            var gitDirectory = ResolveGitDirectory(repositoryRoot);
+            var infoExclude = gitDirectory is null
+                ? Path.Combine(repositoryRoot, ".git", "info", "exclude")
+                : Path.Combine(gitDirectory, "info", "exclude");
+            report.Line($"  info/exclude: {DescribeRuleFile(infoExclude)}");
 
             var ancestors = CountAncestorIgnoreFiles(query.Root, repositoryRoot);
 
@@ -161,7 +173,7 @@ internal static class DoctorCommand {
             }
         }
 
-        report.Line($"  nested .gitignore files: {DescribeNested(query.Root)}");
+        report.Line($"  nested .gitignore files: {DescribeNested(query)}");
         report.Line($"  global: {DescribeGlobal(query)}");
     }
 
@@ -221,32 +233,219 @@ internal static class DoctorCommand {
     }
 
     /// <summary>
-    /// Counts nested ignore files without walking more than a bounded prefix of the tree.
+    /// Counts nested ignore files with a budget-bounded walk: enumeration stops at the
+    /// configured entry budget (or a generous default cap), never walks <c>.git</c>, and
+    /// stops after the reporting cap — so a huge tree cannot hang the diagnosis before the
+    /// budgeted probe runs.
     /// </summary>
-    /// <param name="root">The absolute query root.</param>
+    /// <param name="query">The validated query request (root + safety budgets).</param>
     /// <returns>A short human-readable description.</returns>
-    private static string DescribeNested(string root) {
-        try {
-            var nested = 0;
+    private static string DescribeNested(QueryRequest query) {
+        var root = query.Root;
+        var entryCap = query.Limits?.MaxEntries ?? 100_000;
+        var nested = 0;
+        var visited = 0;
+        var pending = new Stack<string>();
+        pending.Push(root);
 
-            foreach(var path in Directory.EnumerateFiles(root, ".gitignore", SearchOption.AllDirectories)) {
-                if(!string.Equals(Path.GetDirectoryName(path), root, StringComparison.Ordinal)) {
-                    nested++;
+        while(pending.Count > 0) {
+            var directory = pending.Pop();
+            string[] entries;
+
+            try {
+                entries = Directory.GetFileSystemEntries(directory);
+            }
+            catch(IOException) {
+                if(string.Equals(directory, root, StringComparison.Ordinal)) {
+                    return "unreadable";
                 }
 
-                if(nested > MAX_NESTED_SCAN) {
-                    return $"more than {MAX_NESTED_SCAN} (scan capped)";
+                continue;
+            }
+            catch(UnauthorizedAccessException) {
+                if(string.Equals(directory, root, StringComparison.Ordinal)) {
+                    return "unreadable";
                 }
+
+                continue;
             }
 
-            return nested == 1 ? "1 file" : $"{nested} files";
+            foreach(var entry in entries) {
+                if(++visited > entryCap) {
+                    return $"scan capped at {entryCap} entries (budget)";
+                }
+
+                if(Directory.Exists(entry)) {
+                    if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
+                        pending.Push(entry);
+                    }
+                } else if(!string.Equals(directory, root, StringComparison.Ordinal)
+                    && string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                    nested++;
+
+                    if(nested > MAX_NESTED_SCAN) {
+                        return $"more than {MAX_NESTED_SCAN} (scan capped)";
+                    }
+                }
+            }
+        }
+
+        return nested == 1 ? "1 file" : $"{nested} files";
+    }
+
+    /// <summary>
+    /// Resolves the Git directory for a repository root, following the <c>gitdir:</c>
+    /// pointer file used by linked worktrees (where <c>.git</c> is a file, not a directory).
+    /// </summary>
+    /// <param name="repositoryRoot">The working-tree root.</param>
+    /// <returns>The Git directory, or <see langword="null"/> when none can be resolved.</returns>
+    private static string? ResolveGitDirectory(string repositoryRoot) {
+        var dotGit = Path.Combine(repositoryRoot, ".git");
+
+        if(Directory.Exists(dotGit)) {
+            return dotGit;
+        }
+
+        if(!File.Exists(dotGit)) {
+            return null;
+        }
+
+        try {
+            var pointer = File.ReadLines(dotGit).FirstOrDefault()?.Trim();
+
+            if(pointer?.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase) != true) {
+                return null;
+            }
+
+            var target = pointer["gitdir:".Length..].Trim();
+
+            if(target.Length == 0) {
+                return null;
+            }
+
+            return Path.GetFullPath(Path.IsPathRooted(target) ? target : Path.Combine(repositoryRoot, target));
         }
         catch(IOException) {
-            return "unreadable";
+            return null;
         }
         catch(UnauthorizedAccessException) {
-            return "unreadable";
+            return null;
         }
+    }
+
+    /// <summary>
+    /// Resolves the repository config path, following a worktree's <c>commondir</c> pointer
+    /// to the shared Git directory where <c>config</c> actually lives.
+    /// </summary>
+    /// <param name="repositoryRoot">The working-tree root.</param>
+    /// <returns>The config path, or <see langword="null"/> when no Git directory resolves.</returns>
+    private static string? ResolveGitConfigPath(string repositoryRoot) {
+        var gitDirectory = ResolveGitDirectory(repositoryRoot);
+
+        if(gitDirectory is null) {
+            return null;
+        }
+
+        var commondir = Path.Combine(gitDirectory, "commondir");
+
+        try {
+            if(File.Exists(commondir)) {
+                var target = File.ReadLines(commondir).FirstOrDefault()?.Trim();
+
+                if(!string.IsNullOrWhiteSpace(target)) {
+                    var common = Path.GetFullPath(Path.IsPathRooted(target) ? target : Path.Combine(gitDirectory, target));
+                    return Path.Combine(common, "config");
+                }
+            }
+        }
+        catch(IOException) {
+            // Fall through to the per-worktree config path below.
+        }
+        catch(UnauthorizedAccessException) {
+            // Fall through to the per-worktree config path below.
+        }
+
+        return Path.Combine(gitDirectory, "config");
+    }
+
+    /// <summary>
+    /// Resolves the global excludes file the loader would effectively use: the configured
+    /// <c>core.excludesFile</c> when it exists, otherwise the XDG default when present.
+    /// Display-only mirror of the loader precedence.
+    /// </summary>
+    /// <param name="query">The validated query request.</param>
+    /// <returns>The effective global excludes path, or <see langword="null"/>.</returns>
+    private static string? ResolveEffectiveGlobalExcludes(QueryRequest query) {
+        var repositoryRoot = GitRepository.TryFindRoot(query.Root);
+        var configured = repositoryRoot is null ? null : ReadConfiguredExcludesFile(ResolveGitConfigPath(repositoryRoot));
+
+        if(!string.IsNullOrWhiteSpace(configured) && File.Exists(configured)) {
+            return configured;
+        }
+
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var xdg = Path.Combine(userProfile, ".config", "git", "ignore");
+        return File.Exists(xdg) ? xdg : null;
+    }
+
+    /// <summary>
+    /// Reads <c>core.excludesFile</c> from a Git config file (case-insensitive section and
+    /// key, quoted values unquoted, <c>~/</c> expanded against the user profile).
+    /// </summary>
+    /// <param name="configPath">The config file path, or <see langword="null"/>.</param>
+    /// <returns>The configured excludes path, or <see langword="null"/>.</returns>
+    private static string? ReadConfiguredExcludesFile(string? configPath) {
+        if(configPath is null || !File.Exists(configPath)) {
+            return null;
+        }
+
+        try {
+            var inCore = false;
+
+            foreach(var rawLine in File.ReadLines(configPath)) {
+                var line = rawLine.Trim();
+
+                if(line.StartsWith('[')) {
+                    inCore = line.StartsWith("[core]", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+
+                if(!inCore) {
+                    continue;
+                }
+
+                var separator = line.IndexOf('=');
+
+                if(separator <= 0) {
+                    continue;
+                }
+
+                if(!string.Equals(line[..separator].Trim(), "excludesFile", StringComparison.OrdinalIgnoreCase)) {
+                    continue;
+                }
+
+                var value = line[(separator + 1)..].Trim();
+
+                if(value.Length >= 2 && value[0] == '"' && value[^1] == '"') {
+                    value = value[1..^1];
+                }
+
+                if(value.StartsWith("~/", StringComparison.Ordinal) || value.StartsWith("~\\", StringComparison.Ordinal)) {
+                    var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    value = Path.Combine(profile, value[2..]);
+                }
+
+                return value.Length == 0 ? null : value;
+            }
+        }
+        catch(IOException) {
+            return null;
+        }
+        catch(UnauthorizedAccessException) {
+            return null;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -265,8 +464,15 @@ internal static class DoctorCommand {
             return "none configured";
         }
 
+        var effective = ResolveEffectiveGlobalExcludes(query);
+
+        if(effective is not null) {
+            return $"auto-detect on (effective: {effective} ({DescribeRuleFile(effective)}))";
+        }
+
         var repositoryRoot = GitRepository.TryFindRoot(query.Root);
-        var config = repositoryRoot is null ? "no repository" : DescribeRuleFile(Path.Combine(repositoryRoot, ".git", "config"));
+        var configPath = repositoryRoot is null ? null : ResolveGitConfigPath(repositoryRoot);
+        var config = configPath is null ? "no repository" : DescribeRuleFile(configPath);
         return $"auto-detect on (repository config: {config}; XDG fallback applies when configured)";
     }
 

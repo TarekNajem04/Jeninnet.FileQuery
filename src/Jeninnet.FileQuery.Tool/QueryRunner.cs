@@ -134,8 +134,11 @@ internal static class QueryRunner {
             output.Flush();
         }
 
+        // Wait without sync-over-async: a handle tripped by the cancellation callback.
+        using var completed = new ManualResetEventSlim(false);
+
         try {
-            Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).GetAwaiter().GetResult();
+            completed.Wait(cancellationToken);
         }
         catch(OperationCanceledException) {
             // Cancellation (Ctrl+C or the caller's token) ends watching cleanly below.
@@ -193,7 +196,7 @@ internal static class QueryRunner {
     private static int RunCopy(QueryRequest request, TextWriter output) {
         var query = CreateQuery(request, ResolveIncludedPaths(request), diagnostics: null);
         var engine = FileQueryRuntime.Create();
-        var options = new FileQueryCopyOptions(Policy: request.CopyPolicy);
+        var options = new FileQueryCopyOptions(Policy: request.CopyPolicy, PreserveTimestamps: request.PreserveTimestamps);
 
         var result = FileQueryExport.CopyTo(
             engine.Execute(query),

@@ -107,6 +107,22 @@ public sealed class ValidateFileQueryPatternsTaskTests {
     }
 
     /// <summary>
+    /// A structurally valid pattern that fails compilation invariants still fails the build.
+    /// </summary>
+    [TestMethod]
+    public void Execute_InvariantViolation_ReportsError() {
+        var engine = new MockBuildEngine();
+        var task = new ValidateFileQueryPatternsTask {
+            BuildEngine = engine,
+            Patterns = [new TaskItem("**a")]
+        };
+
+        task.Execute().Should().BeFalse();
+        engine.Errors.Should().HaveCount(1);
+        engine.Errors[0].Code.Should().Be("JNQ2001");
+    }
+
+    /// <summary>
     /// A project supplied property is split into items and validated by the target.
     /// </summary>
     [TestMethod]

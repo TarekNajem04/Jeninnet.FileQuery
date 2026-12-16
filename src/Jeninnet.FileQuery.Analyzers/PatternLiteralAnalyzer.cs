@@ -43,6 +43,9 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
 
     private const string FILE_QUERY_BUILDER = "Jeninnet.FileQuery.FileQueryBuilder";
     private const string SYMLINK_POLICY = "Jeninnet.FileQuery.Enums.SymlinkPolicy";
+    private const string TRAVERSAL_OPTIONS = "Jeninnet.FileQuery.Traversal.TraversalOptions";
+    private const string FILE_QUERY_OPTIONS = "Jeninnet.FileQuery.FileQueryOptions";
+    private const string FILE_QUERY_OPTIONS_CONFIG = "Jeninnet.FileQuery.FileQueryOptionsConfig";
     private const string WHERE_METHOD = "Where";
 
     private static readonly DiagnosticDescriptor _rule = new(
@@ -77,6 +80,8 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
         context.RegisterSyntaxNodeAction(AnalyzeInvocation, Microsoft.CodeAnalysis.CSharp.SyntaxKind.InvocationExpression);
+        context.RegisterSyntaxNodeAction(AnalyzeObjectCreation, Microsoft.CodeAnalysis.CSharp.SyntaxKind.ObjectCreationExpression);
+        context.RegisterSyntaxNodeAction(AnalyzeObjectCreation, Microsoft.CodeAnalysis.CSharp.SyntaxKind.ImplicitObjectCreationExpression);
     }
 
     /// <summary>
@@ -156,16 +161,78 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
             foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
                 var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
 
-                if(symbol is IFieldSymbol { Name: "Follow" } field &&
-                    string.Equals(
-                        field.ContainingType?.ToDisplayString() ?? string.Empty,
-                        SYMLINK_POLICY,
-                        StringComparison.Ordinal)) {
+                if(IsUnsafeFollowSymbol(symbol)) {
                     context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
                 }
             }
         }
     }
+
+    /// <summary>
+    /// Reports direct <c>SymlinkPolicy.Follow</c> references in options-object constructions
+    /// (<c>TraversalOptions</c>, <c>FileQueryOptions</c>, <c>FileQueryOptionsConfig</c>), including
+    /// bare <c>Follow</c> identifiers imported with <c>using static</c>.
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    private static void AnalyzeObjectCreation(SyntaxNodeAnalysisContext context) {
+        var creation = (Microsoft.CodeAnalysis.CSharp.Syntax.BaseObjectCreationExpressionSyntax)context.Node;
+        var symbol = context.SemanticModel.GetSymbolInfo(creation, context.CancellationToken).Symbol as IMethodSymbol;
+
+        if(symbol?.ContainingType is null || creation.ArgumentList is null || !IsPolicyOptionsType(symbol.ContainingType.ToDisplayString())) {
+            return;
+        }
+
+        // Creations already covered by the invocation check (WithTraversal/WithSymlinkPolicy
+        // arguments) are reported there; avoid duplicate diagnostics for the same reference.
+        if(creation.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>()
+            .Any(invocation => context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol invoked
+                && IsSymlinkPolicyMethod(invoked))) {
+            return;
+        }
+
+        foreach(var argument in creation.ArgumentList.Arguments) {
+            foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
+                var memberSymbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+
+                if(IsUnsafeFollowSymbol(memberSymbol)) {
+                    context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
+                }
+            }
+
+            foreach(var identifier in argument.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()) {
+                // The simple name of a member access is already reported above.
+                if(identifier.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax) {
+                    continue;
+                }
+
+                var identifierSymbol = context.SemanticModel.GetSymbolInfo(identifier, context.CancellationToken).Symbol;
+
+                if(IsUnsafeFollowSymbol(identifierSymbol)) {
+                    context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, identifier.GetLocation()));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a symbol is the unsafe <c>SymlinkPolicy.Follow</c> field.
+    /// </summary>
+    /// <param name="symbol">The resolved symbol, when any.</param>
+    private static bool IsUnsafeFollowSymbol(ISymbol? symbol) =>
+        symbol is IFieldSymbol { Name: "Follow" } field &&
+        string.Equals(
+            field.ContainingType?.ToDisplayString() ?? string.Empty,
+            SYMLINK_POLICY,
+            StringComparison.Ordinal);
+
+    /// <summary>
+    /// Determines whether a type display name is an options object that can carry a symlink policy.
+    /// </summary>
+    /// <param name="displayName">The type display string.</param>
+    private static bool IsPolicyOptionsType(string displayName) =>
+        string.Equals(displayName, TRAVERSAL_OPTIONS, StringComparison.Ordinal) ||
+        string.Equals(displayName, FILE_QUERY_OPTIONS, StringComparison.Ordinal) ||
+        string.Equals(displayName, FILE_QUERY_OPTIONS_CONFIG, StringComparison.Ordinal);
 
     /// <summary>
     /// Determines whether the symbol accepts a symlink policy on <c>FileQueryBuilder</c>.

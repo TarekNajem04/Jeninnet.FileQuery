@@ -239,6 +239,40 @@ public class FileQueryWatcherTests {
     }
 
     /// <summary>
+    /// Constructor guards reject a null query and non-positive debounce intervals.
+    /// </summary>
+    [TestMethod]
+    public void Ctor_RejectsNullQueryAndNonPositiveDebounce() {
+        var query = FileQuery.From(_tempRoot).Build();
+
+        FluentActions.Invoking(() => _ = new FileQueryWatcher(null!, _debounce))
+            .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => _ = new FileQueryWatcher(query, TimeSpan.Zero))
+            .Should().Throw<ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => _ = new FileQueryWatcher(query, TimeSpan.FromMilliseconds(-1)))
+            .Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    /// Event-argument guards reject null members; empty lists mean no changes.
+    /// </summary>
+    [TestMethod]
+    public void EventArgs_RejectNullMembers_AndReportHasChanges() {
+        FluentActions.Invoking(() => _ = new WatchChangedEventArgs(null!, [], []))
+            .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => _ = new WatchChangedEventArgs([], null!, []))
+            .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => _ = new WatchChangedEventArgs([], [], null!))
+            .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => _ = new WatcherErrorEventArgs(null!))
+            .Should().Throw<ArgumentNullException>();
+
+        new WatchChangedEventArgs([], [], []).HasChanges.Should().BeFalse();
+        new WatchChangedEventArgs(["a.txt"], [], []).HasChanges.Should().BeTrue();
+        new WatcherErrorEventArgs(new IOException("boom")).Error.Message.Should().Be("boom");
+    }
+
+    /// <summary>
     /// Gets or sets the test context which provides information about and functionality for the current test run.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
