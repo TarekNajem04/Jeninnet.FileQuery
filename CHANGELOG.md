@@ -25,6 +25,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with a sectioned report (root, ignore files, pattern positions, resolved policy, bounded
   probe) and a machine-readable `reason:` + exit code (0 healthy, 3 found, 2 usage). See
   `docs/guides/doctor.md`.
+- **Safe traversal preset**: new `FileQueryBuilder.WithSafeDefaults()` bundles
+  `FollowWithCycleDetection`, `IgnoreInaccessible(true)`, and the `Skip` error policy
+  (last-writer-wins per option); new `--safe` CLI flag (an explicit `--symlinks` wins).
+  See `docs/runtime/traversal-model.md`.
 
 ## [2.0.0] - 2026-11-02
 

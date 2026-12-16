@@ -87,6 +87,29 @@ public enum SymlinkPolicy
 
 The default `Ignore` is the safe choice. `Follow` is appropriate for filesystems where symlinks are used as first-class directory structures. `Follow` performs no cycle detection, so a symlink cycle can make traversal run indefinitely; use `FollowWithCycleDetection` for any tree that may contain cycles. `FollowWithCycleDetection` adds a `HashSet<string>` to detect circular references at the cost of additional allocation per traversal.
 
+### Safe preset
+
+`FileQueryBuilder.WithSafeDefaults()` bundles the three safe choices in one call, so a
+newcomer cannot accidentally pick the `Follow` footgun:
+
+```csharp
+// Before: three independent options to get right.
+var risky = FileQueryBuilder.From(root)
+    .WithTraversal(new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow))
+    .Build();
+
+// After: cycle-safe links, skipped inaccessible entries, skipped recoverable errors.
+var safe = FileQueryBuilder.From(root)
+    .WithSafeDefaults()
+    .Build();
+```
+
+The preset sets `FollowWithCycleDetection` (preserving the configured strategy),
+`IgnoreInaccessible(true)`, and the `Skip` error policy — and nothing else. Assignment is
+per-option last-writer-wins: an explicit setter after `WithSafeDefaults()` overrides that
+option, and calling `WithSafeDefaults()` again overrides it back. The CLI equivalent is
+`--safe`; an explicit `--symlinks` value wins over it.
+
 ---
 
 ## Inaccessible Directories

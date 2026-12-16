@@ -5,6 +5,9 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
 // Licensed under the MIT License.
 //
+using System.CommandLine;
+using Jeninnet.FileQuery.Enums;
+
 namespace Jeninnet.FileQuery.Tool.Tests;
 
 /// <summary>
@@ -345,6 +348,66 @@ public sealed class QueryExecutionTests {
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("not inside");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--safe</c> follows links with cycle detection and terminates on a
+    /// cyclic tree.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldTerminateOnCyclicTree_WhenSafeIsRequested() {
+        using var environment = CreateEnvironment();
+        var dirA = Path.Combine(environment.Root, "src");
+        Directory.CreateSymbolicLink(Path.Combine(dirA, "link_to_src"), dirA);
+
+        var result = Run("--root", environment.Root, "--safe");
+
+        result.ExitCode.Should().Be(0);
+        AssertPaths(
+            result.Output,
+            environment,
+            "a.txt",
+            "b.log",
+            "src/c.cs",
+            "src/nested/d.cs",
+            "bin/e.txt");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--safe</c> applies cycle detection when <c>--symlinks</c> is defaulted.
+    /// </summary>
+    [TestMethod]
+    public void Safe_AppliesCycleDetection_WhenSymlinksIsDefaulted() {
+        var request = ParseRequest("--safe");
+
+        request.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+    }
+
+    /// <summary>
+    /// Verifies that an explicit <c>--symlinks</c> value wins over <c>--safe</c>.
+    /// </summary>
+    [TestMethod]
+    public void Safe_YieldsToExplicitSymlinks() {
+        var request = ParseRequest("--safe", "--symlinks", "ignore");
+
+        request.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+    }
+
+    /// <summary>
+    /// Parses request options without running a query.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The validated query request.</returns>
+    private static QueryRequest ParseRequest(params string[] args) {
+        var options = new ToolOptions();
+        var command = new RootCommand();
+        command.Add(options.Safe);
+        command.Add(options.Symlinks);
+
+        var parseResult = command.Parse(args);
+        QueryRequest.TryCreate(parseResult, options, out var request, out _).Should().BeTrue();
+
+        return request!;
     }
 
     /// <summary>

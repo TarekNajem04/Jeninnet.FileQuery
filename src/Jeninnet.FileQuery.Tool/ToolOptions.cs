@@ -21,6 +21,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_DEPTH = "--depth";
     private const string OPTION_NAME_IGNORE_CASE = "--ignore-case";
     private const string OPTION_NAME_SYMLINKS = "--symlinks";
+    private const string OPTION_NAME_SAFE = "--safe";
     private const string OPTION_NAME_RELATIVE = "--relative";
     private const string OPTION_NAME_NULL = "--null";
     private const string OPTION_ALIAS_NULL = "-0";
@@ -68,6 +69,13 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the symbolic link policy option.
     /// </summary>
     public Option<string> Symlinks { get; }
+
+    /// <summary>
+    /// Gets the option that applies the safe traversal preset (follow symbolic links with
+    /// cycle detection, skip inaccessible entries and recoverable errors). An explicit
+    /// <c>--symlinks</c> value wins over <c>--safe</c>.
+    /// </summary>
+    public Option<bool> Safe { get; }
 
     /// <summary>
     /// Gets the option that emits paths relative to the root directory.
@@ -171,6 +179,11 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ExactlyOne
         };
 
+        Safe = new Option<bool>(OPTION_NAME_SAFE) {
+            Description = "Use the safe traversal preset: follow symbolic links with cycle detection and skip inaccessible entries. An explicit --symlinks value overrides it.",
+            Arity = ArgumentArity.Zero
+        };
+
         Relative = new Option<bool>(OPTION_NAME_RELATIVE) {
             Description = "Write paths relative to the root directory instead of absolute paths.",
             Arity = ArgumentArity.Zero
@@ -243,6 +256,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Depth,
             IgnoreCase,
             Symlinks,
+            Safe,
             Relative,
             NullSeparated,
             Count,

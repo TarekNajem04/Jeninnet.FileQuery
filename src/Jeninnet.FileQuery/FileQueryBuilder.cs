@@ -440,6 +440,36 @@ public sealed class FileQueryBuilder {
         return this;
     }
 
+    /// <summary>
+    /// Applies the safe traversal preset: follow symbolic links with cycle detection, skip
+    /// inaccessible entries, and skip recoverable IO errors.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is the pit of success for trees that may contain symbolic links. It sets
+    /// <see cref="SymlinkPolicy.FollowWithCycleDetection"/> (preserving the configured
+    /// traversal strategy), <c>IgnoreInaccessible(true)</c>, and the
+    /// <see cref="FileQueryErrorRecoveryOptions.Skip"/> policy.
+    /// </para>
+    /// <para>
+    /// The preset only assigns the three options above; every other configured option is left
+    /// untouched. Assignment is per-option last-writer-wins: an explicit setter called after
+    /// <see cref="WithSafeDefaults"/> overrides that option, and calling
+    /// <see cref="WithSafeDefaults"/> after an explicit setter overrides it back.
+    /// </para>
+    /// </remarks>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    public FileQueryBuilder WithSafeDefaults() {
+        var current = _traversal ?? new TraversalOptions();
+        _traversal = new TraversalOptions(
+            Strategy: current.Strategy,
+            SymlinkPolicy: SymlinkPolicy.FollowWithCycleDetection,
+            UseAsync: current.UseAsync);
+        _ignoreInaccessible = true;
+        _errorRecovery = FileQueryErrorRecoveryOptions.Skip;
+        return this;
+    }
+
     // =====Metadata filters =====
 
     /// <summary>

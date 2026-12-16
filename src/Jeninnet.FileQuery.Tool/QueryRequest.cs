@@ -177,7 +177,8 @@ internal sealed record QueryRequest(
     }
 
     /// <summary>
-    /// Reads and validates the symlink policy option.
+    /// Reads and validates the symlink policy option. The <c>--safe</c> preset applies
+    /// cycle detection unless <c>--symlinks</c> was supplied explicitly.
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
@@ -192,13 +193,17 @@ internal sealed record QueryRequest(
     ) {
         var value = parseResult.GetValue(options.Symlinks) ?? SYMLINKS_IGNORE;
 
-        if(TryParseSymlinkPolicy(value, out policy)) {
-            error = null;
-            return true;
+        if(!TryParseSymlinkPolicy(value, out policy)) {
+            error = $"Invalid --symlinks value '{value}'. Use ignore, follow, or follow-with-cycle-detection.";
+            return false;
         }
 
-        error = $"Invalid --symlinks value '{value}'. Use ignore, follow, or follow-with-cycle-detection.";
-        return false;
+        if(parseResult.GetValue(options.Safe) && parseResult.GetResult(options.Symlinks) is not { Tokens.Count: > 0 }) {
+            policy = SymlinkPolicy.FollowWithCycleDetection;
+        }
+
+        error = null;
+        return true;
     }
 
     /// <summary>

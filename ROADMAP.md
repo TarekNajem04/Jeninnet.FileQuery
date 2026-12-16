@@ -185,7 +185,7 @@ simplifications, on the net10.0;net11.0 baseline.*
 - [x] **Repository-aware entry point** *(implemented in v2.1)*:
   `FromRepository` finds the repo root and auto-loads excludes incl. `core.excludesFile`;
   `--repo` CLI flag. See `docs/guides/repository-queries.md`. *(TASK-22-01)*
-- [ ] **Safe traversal preset** *(moved from v2.2 proposals into v2.1)*:
+- [x] **Safe traversal preset** *(implemented in v2.1)*:
   `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
 - [ ] **Standard excludes preset** *(moved from v2.2 proposals into v2.1)*:
   opt-in low-precedence junk-dir set. *(TASK-22-03)*
