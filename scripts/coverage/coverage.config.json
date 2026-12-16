@@ -13,7 +13,6 @@
     },
 
     "test": {
-        "command": "dotnet test",
         "arguments": [
             "--collect:XPlat Code Coverage"
         ]

@@ -27,6 +27,9 @@ var query = FileQuery.From(root)
     .Where(PatternKind.GitIgnore, ["src/[abc"]); // JNQ1001: missing closing bracket
 ```
 
+`JNQ1001` mirrors the engine's structural rules (trailing backslash, bracket and brace
+pairing, range syntax); regex literals carrying the `r:` prefix are exempt, as in the engine.
+
 `JNQ1002` — unsafe symlink policy (`SymlinkPolicy.Follow` has no cycle detection, so a
 cyclic tree can loop forever):
 

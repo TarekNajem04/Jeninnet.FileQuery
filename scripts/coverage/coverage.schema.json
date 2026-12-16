@@ -61,16 +61,10 @@
             "additionalProperties": false,
 
             "required": [
-                "command",
                 "arguments"
             ],
 
             "properties": {
-                "command": {
-                    "type": "string",
-                    "description": "Command used to execute the test runner."
-                },
-
                 "arguments": {
                     "type": "array",
                     "description": "Arguments passed to the test command.",

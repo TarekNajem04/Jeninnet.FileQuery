@@ -72,10 +72,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -96,7 +96,7 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify RuntimeTargetFrameworks policy
         shell: pwsh
@@ -122,12 +122,12 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -145,6 +145,19 @@ jobs:
           --blame-hang-timeout 3m
           --logger "trx;LogFileName=results.trx"
           --results-directory TestResults/${{ matrix.os }}
+
+      # Samples are compiled by the solution build; this smoke step also executes them
+      # (ubuntu leg only, reusing the build above) so runtime regressions cannot ship.
+      - name: Run samples smoke (ubuntu)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for proj in samples/*/*.csproj; do
+            case "$proj" in *SamplesUtilities*) continue;; esac
+            echo "== $proj"
+            dotnet run --project "$proj" -c Release --no-build --framework net10.0 || exit 1
+          done
 
       - name: Collect coverage (canonical ubuntu leg)
         if: matrix.os == 'ubuntu-latest'
@@ -169,7 +182,7 @@ jobs:
 
       - name: Upload coverage report
         if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: artifacts/coverage/**/coverage.cobertura.xml
@@ -177,7 +190,7 @@ jobs:
 
       - name: Upload test results
         if: failure()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ matrix.os }}
           path: TestResults/${{ matrix.os }}
@@ -196,10 +209,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -229,10 +242,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -253,10 +266,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -292,11 +305,23 @@ jobs:
 
   aot-smoke:
 
-    name: Native AOT Smoke (linux-x64)
+    name: Native AOT Smoke (${{ matrix.rid }})
 
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
 
     timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
 
     needs:
       - build-and-test
@@ -304,18 +329,19 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Install Native AOT prerequisites
+      - name: Install Native AOT prerequisites (Linux)
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
 
       - name: Restore
-        run: dotnet restore src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj -r linux-x64
+        run: dotnet restore src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj -r ${{ matrix.rid }}
 
       - name: Publish Native AOT smoke hosts
         run: >
@@ -323,16 +349,22 @@ jobs:
             dotnet publish src/Jeninnet.FileQuery.AotSmoke/Jeninnet.FileQuery.AotSmoke.csproj
             --configuration Release
             --framework "$tfm"
-            --runtime linux-x64
+            --runtime ${{ matrix.rid }}
             --self-contained true
             -p:PublishAot=true
             -p:TrimmerSingleWarn=false
             -p:IlcTreatWarningsAsErrors=true
-            --output artifacts/aot/"$tfm" || exit 1;
+            --output artifacts/aot/${{ matrix.rid }}/"$tfm" || exit 1;
           done
 
       - name: Run the AOT-compiled binaries
-        run: ./artifacts/aot/net10.0/Jeninnet.FileQuery.AotSmoke && ./artifacts/aot/net11.0/Jeninnet.FileQuery.AotSmoke
+        shell: bash
+        run: |
+          for tfm in net10.0 net11.0; do
+            bin=$(find artifacts/aot/${{ matrix.rid }}/"$tfm" -maxdepth 1 \( -name 'Jeninnet.FileQuery.AotSmoke' -o -name 'Jeninnet.FileQuery.AotSmoke.exe' \) | head -1)
+            echo "== $bin"
+            "$bin" || exit 1
+          done
 
   analyzer-package:
 
@@ -348,10 +380,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -421,10 +453,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -467,10 +499,10 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -486,7 +518,7 @@ jobs:
 
       - name: Upload soak report
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: soak-report
           path: artifacts/soak/
@@ -506,12 +538,12 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup .NET SDK (global.json)
-        uses: actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 

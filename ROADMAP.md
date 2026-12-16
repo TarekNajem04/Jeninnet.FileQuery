@@ -214,7 +214,7 @@ staged for a future major.*
 - [ ] **Validator exception contract** (major).
 - [x] **Safety budgets** — opt-in entries/bytes/duration caps with loud failure.
 - [x] **Aggregated validation errors** — every invalid pattern reported in one pass.
-- [ ] **CI/test hardening**.
+- [x] **CI/test hardening** — samples executed in CI, SHA-pinned actions, shared validation corpus.
 - [ ] **`CopyTo` polish** — timestamp preservation + async overloads.
 
 ---

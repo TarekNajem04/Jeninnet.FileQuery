@@ -134,9 +134,10 @@ try {
 
 
         $cleanTargets = @(
-            "TestResults",
+            $configuration.coverage.resultsDirectory,
+            $configuration.coverage.reportDirectory,
             "TestCoverageReport"
-        )
+        ) | Select-Object -Unique
 
 
         foreach ($target in $cleanTargets) {
@@ -282,10 +283,6 @@ Install it or run the script again with:
 
     Write-Host "Loading coverage configuration..." `
         -ForegroundColor Cyan
-
-
-    $testCommand =
-        $configuration.test.command
 
 
     $testArguments =
@@ -449,15 +446,13 @@ Expected files:
         $configuration.coverage.reportTypes -join ";"
 
 
-    $classFilters = ""
-    #$classFilters = $configuration.report.classFilters -join ";"
-
     $reportGeneratorCommand =
         $configuration.reportGenerator.toolCommand -join ";"
 
 
+    # The CLI switch and the config default are additive: either one opens the report.
     $OpenReport =
-        $configuration.behavior.openReport
+        $OpenReport -or $configuration.behavior.openReport
 
 
     $reportArguments = @(
@@ -471,13 +466,6 @@ Expected files:
 
         $reportArguments +=
             "-assemblyfilters:$assemblyFilters"
-    }
-
-
-    if (-not [string]::IsNullOrWhiteSpace($classFilters)) {
-
-        $reportArguments +=
-            "-classfilters:$classFilters"
     }
 
 
