@@ -174,10 +174,11 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 
 - [ ] **Performance re-baseline on .NET 11** *(moved from Phase 6)*: refresh
   `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak
-  reference. Started: `runtime-evolution.json` history records the 11.x environment;
-  `artifacts/soak-net11/` holds a .NET 11 soak run. Full cross-platform benchmark
-  re-run remains open.
-- [ ] **H-16 Watch mode** *(moved from Deferred; now In Progress)*: `FileSystemWatcher`-backed
+  reference. Soak reference recorded on .NET 11.0.1 (PASS, 0.06 MB growth); history entry
+  added. Full synthetic re-run **blocked**: BenchmarkDotNet 0.15.8 (latest stable) crashes
+  on the net11.0 toolchain (`GetRuntimeVersion not implemented`), so the scheduled/local
+  matrix stays on net10.0 until BDN ships .NET 11 support.
+- [x] **H-16 Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
   continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
   Physical filesystems only. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
 

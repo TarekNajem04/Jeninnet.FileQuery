@@ -32,11 +32,11 @@ jobs:
 
   benchmarks:
 
-    name: Benchmarks (${{ matrix.os }}, ${{ matrix.tfm }})
+    name: Benchmarks (${{ matrix.os }})
 
     runs-on: ${{ matrix.os }}
 
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -46,9 +46,10 @@ jobs:
           - windows-latest
           - ubuntu-latest
           - macos-latest
-        tfm:
-          - net10.0
-          - net11.0
+        # NOTE: net11.0 legs are intentionally absent. BenchmarkDotNet 0.15.8 (latest
+        # stable) does not recognize the net11.0 runtime moniker and its toolchain
+        # validation crashes before any benchmark runs. Re-add a tfm dimension once a
+        # BDN release with .NET 11 support ships (local verification 2026-12-16).
 
     steps:
 
@@ -78,14 +79,14 @@ jobs:
           dotnet run
           --project src/Jeninnet.FileQuery.Benchmarks/Jeninnet.FileQuery.Benchmarks.csproj
           --configuration Release
-          --framework ${{ matrix.tfm }}
+          --framework net10.0
           --no-restore
           -- --job Short --exporters json markdown
 
       - name: Upload Results
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: benchmarks-${{ matrix.os }}-${{ matrix.tfm }}
+          name: benchmarks-${{ matrix.os }}
           path: BenchmarkDotNet.Artifacts/results/
           retention-days: 30
           if-no-files-found: warn

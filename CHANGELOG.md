@@ -14,6 +14,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   targets; the MSBuild task package stays `net10.0` (it runs inside the MSBuild host) and the
   Roslyn analyzer/code-fix stays `netstandard2.0` (Roslyn host requirement). CI builds, tests,
   AOT smoke, and soak run on both frameworks.
+- **Watch mode**: new `Jeninnet.FileQuery.Watching.FileQueryWatcher` re-runs a query when the
+  filesystem changes and reports added/removed/modified matches (debounced, physical
+  filesystems only). See `docs/guides/watch-queries.md`.
 
 ## [2.0.0] - 2026-11-02
 
