@@ -45,6 +45,22 @@ var result = FileQueryExport.CopyTo(
 | `Skip` | Leave existing destination entries untouched; skipped entries are not counted |
 | `Overwrite` | Replace existing destination files (a directory in place of a file, or vice versa, still fails) |
 | `DryRun` | Count files and bytes without writing anything — not even the destination root |
+| `PreserveTimestamps` | Keep each source file's `LastWriteTimeUtc` (and creation time where the platform allows) on the copy, and stamp recreated directories from their source counterparts. Off by default; timestamps are best-effort and never fail the copy |
+
+### Async exports
+
+`CopyToAsync` mirrors `CopyTo` for both overloads — same policy, dry-run, progress, and
+cancellation (a cancelled export still leaves no truncated in-flight file), without blocking
+async hosts on synchronous IO:
+
+```csharp
+var result = await FileQueryExport.CopyToAsync(
+    FileQuery.From(root).ExecuteAsync(),
+    sourceRoot: root,
+    destination: dest,
+    options: new FileQueryCopyOptions(PreserveTimestamps: true),
+    cancellationToken: token);
+```
 
 Cancellation is honored between files. Each file streams through a temporary sibling file
 that is moved into place, so a cancelled or failed copy never leaves a truncated file

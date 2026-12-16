@@ -198,6 +198,165 @@ public sealed class FileQueryExportTests {
     }
 
     /// <summary>
+    /// With timestamps preserved, copied files and recreated directories keep source times.
+    /// </summary>
+    [TestMethod]
+    public void CopyTo_PreserveTimestamps_RoundTripsFileAndDirectoryTimes() {
+        using var environment = CreateTree();
+        using var destination = new TestEnvironment();
+        var fileStamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var dirStamp = new DateTime(2021, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(environment.Root, "a.txt"), fileStamp);
+        Directory.SetLastWriteTimeUtc(Path.Combine(environment.Root, "sub"), dirStamp);
+
+        var result = FileQueryExport.CopyTo(
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            options: new FileQueryCopyOptions(PreserveTimestamps: true),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        result.FilesCopied.Should().Be(3);
+        File.GetLastWriteTimeUtc(Path.Combine(destination.Root, "out", "a.txt")).Should().Be(fileStamp);
+        Directory.GetLastWriteTimeUtc(Path.Combine(destination.Root, "out", "sub")).Should().Be(dirStamp);
+    }
+
+    /// <summary>
+    /// Without the opt-in, destination timestamps stay at copy time (historical behavior).
+    /// </summary>
+    [TestMethod]
+    public void CopyTo_WithoutPreserveTimestamps_KeepsCopyTimeStamps() {
+        using var environment = CreateTree();
+        using var destination = new TestEnvironment();
+        var fileStamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(environment.Root, "a.txt"), fileStamp);
+
+        FileQueryExport.CopyTo(
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        File.GetLastWriteTimeUtc(Path.Combine(destination.Root, "out", "a.txt")).Should().NotBe(fileStamp);
+    }
+
+    /// <summary>
+    /// The async paths overload produces the same counts and content as the sync overload
+    /// (whose twin expectations are pinned by <see cref="CopyTo_RecreatesTreeByteIdentical"/>).
+    /// </summary>
+    [TestMethod]
+    public async Task CopyToAsync_PathOverload_MatchesSyncResult() {
+        using var environment = CreateTree();
+        using var asyncDestination = new TestEnvironment();
+
+        var asyncResult = await FileQueryExport.CopyToAsync(
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(asyncDestination.Root, "out"),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        asyncResult.DryRun.Should().BeFalse();
+        asyncResult.FilesCopied.Should().Be(3);
+        asyncResult.BytesCopied.Should().Be(TotalBytes(environment));
+        ReadBytes(asyncDestination.Root, "out/sub/deep/c.bin")
+            .SequenceEqual(ReadBytes(environment.Root, "sub/deep/c.bin")).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// The async entries overload scopes multi-root batches exactly like the sync overload.
+    /// </summary>
+    [TestMethod]
+    public async Task CopyToAsync_EntryOverload_ScopesBatchEntriesByRoot() {
+        using var first = new TestEnvironment();
+        first.CreateFile("one/a.txt", "first");
+        using var second = new TestEnvironment();
+        second.CreateFile("two/a.txt", "second");
+        using var destination = new TestEnvironment();
+
+        var batch = FileQueryBatch.From(FileQuery.From(first.Root), FileQuery.From(second.Root));
+        var result = await FileQueryExport.CopyToAsync(
+            entries: batch.ExecuteEntries(cancellationToken: TestContext.CancellationToken),
+            destination: Path.Combine(destination.Root, "out"),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        result.FilesCopied.Should().Be(2);
+        (await File.ReadAllTextAsync(Path.Combine(destination.Root, "out", "one", "a.txt"), TestContext.CancellationToken)).Should().Be("first");
+        (await File.ReadAllTextAsync(Path.Combine(destination.Root, "out", "two", "a.txt"), TestContext.CancellationToken)).Should().Be("second");
+    }
+
+    /// <summary>
+    /// Async timestamp preservation round-trips like the sync path.
+    /// </summary>
+    [TestMethod]
+    public async Task CopyToAsync_PreserveTimestamps_RoundTripsFileTime() {
+        using var environment = CreateTree();
+        using var destination = new TestEnvironment();
+        var fileStamp = new DateTime(2019, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(environment.Root, "sub", "b.txt"), fileStamp);
+
+        await FileQueryExport.CopyToAsync(
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: Path.Combine(destination.Root, "out"),
+            options: new FileQueryCopyOptions(PreserveTimestamps: true),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        File.GetLastWriteTimeUtc(Path.Combine(destination.Root, "out", "sub", "b.txt")).Should().Be(fileStamp);
+    }
+
+    /// <summary>
+    /// Async cancellation stops the export without leaving a truncated in-flight file.
+    /// </summary>
+    [TestMethod]
+    public async Task CopyToAsync_CancelsWithoutPartialFile() {
+        using var environment = CreateTree();
+        using var destination = new TestEnvironment();
+        var output = Path.Combine(destination.Root, "out");
+        using var cancellation = new CancellationTokenSource();
+        var gate = new CancelAfterProgress(cancellation, count: 1);
+
+        Func<Task> actAsync = async () => await FileQueryExport.CopyToAsync(
+            FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            environment.Root,
+            output,
+            progress: gate,
+            cancellationToken: cancellation.Token);
+
+        await actAsync.Should().ThrowAsync<OperationCanceledException>();
+
+        Directory.GetFiles(output, "*", SearchOption.AllDirectories).Should().HaveCount(1);
+        Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Async dry run counts files and bytes without writing anything.
+    /// </summary>
+    [TestMethod]
+    public async Task CopyToAsync_DryRun_CountsWithoutWriting() {
+        using var environment = CreateTree();
+        using var destination = new TestEnvironment();
+        var output = Path.Combine(destination.Root, "out");
+
+        var result = await FileQueryExport.CopyToAsync(
+            absolutePaths: FileQuery.From(environment.Root).Execute(TestContext.CancellationToken),
+            sourceRoot: environment.Root,
+            destination: output,
+            options: new FileQueryCopyOptions(DryRun: true),
+            cancellationToken: TestContext.CancellationToken
+        );
+
+        result.DryRun.Should().BeTrue();
+        result.FilesCopied.Should().Be(3);
+        result.BytesCopied.Should().Be(TotalBytes(environment));
+        Directory.Exists(output).Should().BeFalse();
+    }
+
+    /// <summary>
     /// Creates a nested tree with text and binary content.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

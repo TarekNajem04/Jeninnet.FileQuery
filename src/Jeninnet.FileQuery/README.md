@@ -386,7 +386,7 @@ for the full design.
 | `FileQueryBuilder.FromRepository` | Root at the enclosing Git repo with auto-loaded ignores |
 | `WithSafeDefaults` | Cycle-safe links, skipped inaccessible entries/errors |
 | `WithStandardExcludes` | Exclude the curated junk-directory set |
-| `FileQueryExport.CopyTo` | Recreate the matched tree in a destination |
+| `FileQueryExport.CopyTo` / `CopyToAsync` | Recreate the matched tree in a destination (optional timestamp preservation) |
 | `FileQueryWatcher` | Re-run on filesystem changes with add/remove/modify reports |
 | `RestrictToPaths` | Diff-aware allow-list |
 | `IncludeDirectories` | Yield directories from the same walk |

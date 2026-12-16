@@ -90,6 +90,68 @@ public static class FileQueryExport {
     }
 
     /// <summary>
+    /// Asynchronously copies absolute result paths below a source root into the destination
+    /// directory, with the same policy, dry-run, progress, and cancellation semantics as
+    /// <see cref="CopyTo(IEnumerable{string}, string, string, FileQueryCopyOptions, IProgress{FileQueryCopyProgress}, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="absolutePaths">The absolute matched paths to copy.</param>
+    /// <param name="sourceRoot">The absolute root the paths are relative to.</param>
+    /// <param name="destination">The absolute destination directory (created when missing).</param>
+    /// <param name="options">The copy options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task producing the copy counts.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when a path escapes the source root or a destination entry conflicts.</exception>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    public static Task<FileQueryCopyResult> CopyToAsync(
+        IEnumerable<string> absolutePaths,
+        string sourceRoot,
+        string destination,
+        FileQueryCopyOptions? options = null,
+        IProgress<FileQueryCopyProgress>? progress = null,
+        CancellationToken cancellationToken = default
+    ) {
+        ArgumentNullException.ThrowIfNull(absolutePaths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        var plan = PlanCopies(absolutePaths, sourceRoot);
+
+        return RunPlanAsync(plan, destination, options ?? new FileQueryCopyOptions(), progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asynchronously copies result entries into the destination directory, scoping each entry
+    /// by its <c>RootPath</c>; mirrors <see cref="CopyTo(IEnumerable{FileQueryEntry}, string, FileQueryCopyOptions, IProgress{FileQueryCopyProgress}, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="entries">The matched entries to copy.</param>
+    /// <param name="destination">The absolute destination directory (created when missing).</param>
+    /// <param name="options">The copy options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task producing the copy counts.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when an entry has no root or a path escapes it.</exception>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    public static Task<FileQueryCopyResult> CopyToAsync(
+        IEnumerable<FileQueryEntry> entries,
+        string destination,
+        FileQueryCopyOptions? options = null,
+        IProgress<FileQueryCopyProgress>? progress = null,
+        CancellationToken cancellationToken = default
+    ) {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        var plan = PlanEntryCopies(entries);
+
+        return RunPlanAsync(plan, destination, options ?? new FileQueryCopyOptions(), progress, cancellationToken);
+    }
+
+    /// <summary>
     /// Resolves absolute paths against the source root into copy operations.
     /// </summary>
     /// <param name="absolutePaths">The absolute matched paths.</param>
@@ -101,7 +163,7 @@ public static class FileQueryExport {
 
         foreach(var absolute in absolutePaths) {
             ArgumentException.ThrowIfNullOrWhiteSpace(absolute);
-            plan.Add(new CopyOperation(absolute, Relativize(sourceRoot, absolute), Directory.Exists(absolute)));
+            plan.Add(new CopyOperation(sourceRoot, absolute, Relativize(sourceRoot, absolute), Directory.Exists(absolute)));
         }
 
         return plan;
@@ -120,7 +182,7 @@ public static class FileQueryExport {
         foreach(var entry in entries) {
             ArgumentNullException.ThrowIfNull(entry);
             ArgumentException.ThrowIfNullOrWhiteSpace(entry.RootPath);
-            plan.Add(new CopyOperation(entry.FullPath, Relativize(entry.RootPath, entry.FullPath), entry.IsDirectory));
+            plan.Add(new CopyOperation(entry.RootPath, entry.FullPath, Relativize(entry.RootPath, entry.FullPath), entry.IsDirectory));
         }
 
         return plan;
@@ -170,6 +232,7 @@ public static class FileQueryExport {
         long files = 0;
         long bytes = 0;
         long directories = 0;
+        var stamps = new List<DirectoryStamp>();
 
         foreach(var operation in plan) {
             cancellationToken.ThrowIfCancellationRequested();
@@ -179,6 +242,10 @@ public static class FileQueryExport {
             if(operation.IsDirectory) {
                 if(HandleExistingDirectory(target, options.Policy)) {
                     directories++;
+                    if(options.PreserveTimestamps && !options.DryRun) {
+                        stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
+                    }
+
                     Report(progress, files, bytes, directories, operation.RelativePath);
                 }
 
@@ -190,9 +257,78 @@ public static class FileQueryExport {
             if(outcome is not null) {
                 files++;
                 bytes += outcome.Value;
+                if(options.PreserveTimestamps && !options.DryRun) {
+                    RecordAncestorStamps(stamps, operation.SourceRoot, destination, operation.RelativePath);
+                }
+
                 Report(progress, files, bytes, directories, operation.RelativePath);
             }
         }
+
+        ApplyDirectoryStamps(stamps);
+
+        return new FileQueryCopyResult(files, bytes, directories, options.DryRun);
+    }
+
+    /// <summary>
+    /// Asynchronously executes a copy plan against the destination directory.
+    /// </summary>
+    /// <param name="plan">The planned copy operations.</param>
+    /// <param name="destination">The absolute destination directory.</param>
+    /// <param name="options">The copy options.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task producing the copy counts.</returns>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    private static async Task<FileQueryCopyResult> RunPlanAsync(
+        List<CopyOperation> plan,
+        string destination,
+        FileQueryCopyOptions options,
+        IProgress<FileQueryCopyProgress>? progress,
+        CancellationToken cancellationToken
+    ) {
+        if(!options.DryRun) {
+            Directory.CreateDirectory(destination);
+        }
+
+        long files = 0;
+        long bytes = 0;
+        long directories = 0;
+        var stamps = new List<DirectoryStamp>();
+
+        foreach(var operation in plan) {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var target = Path.Combine(destination, operation.RelativePath);
+
+            if(operation.IsDirectory) {
+                if(HandleExistingDirectory(target, options.Policy)) {
+                    directories++;
+                    if(options.PreserveTimestamps && !options.DryRun) {
+                        stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
+                    }
+
+                    Report(progress, files, bytes, directories, operation.RelativePath);
+                }
+
+                continue;
+            }
+
+            var outcome = await CopyFileAsync(operation.Source, target, options, cancellationToken).ConfigureAwait(false);
+
+            if(outcome is not null) {
+                files++;
+                bytes += outcome.Value;
+                if(options.PreserveTimestamps && !options.DryRun) {
+                    RecordAncestorStamps(stamps, operation.SourceRoot, destination, operation.RelativePath);
+                }
+
+                Report(progress, files, bytes, directories, operation.RelativePath);
+            }
+        }
+
+        ApplyDirectoryStamps(stamps);
 
         return new FileQueryCopyResult(files, bytes, directories, options.DryRun);
     }
@@ -232,18 +368,8 @@ public static class FileQueryExport {
     /// <exception cref="IOException">Thrown when the copy fails or the policy forbids overwriting.</exception>
     /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
     private static long? CopyFile(string source, string target, FileQueryCopyOptions options, CancellationToken cancellationToken) {
-        if(File.Exists(target) || Directory.Exists(target)) {
-            if(options.Policy is FileQueryCopyPolicy.FailIfExists) {
-                throw new IOException($"The destination file already exists: '{target}'.");
-            }
-
-            if(options.Policy is FileQueryCopyPolicy.Skip) {
-                return null;
-            }
-
-            if(Directory.Exists(target)) {
-                throw new IOException($"Cannot overwrite directory '{target}' with a file.");
-            }
+        if(!ShouldCopyFile(target, options.Policy)) {
+            return null;
         }
 
         if(options.DryRun) {
@@ -257,18 +383,100 @@ public static class FileQueryExport {
             Directory.CreateDirectory(parent);
         }
 
+        // Captured before the copy so a source touched mid-copy does not skew the stamp.
+        var lastWriteUtc = options.PreserveTimestamps ? File.GetLastWriteTimeUtc(source) : default;
+        var creationUtc = options.PreserveTimestamps ? File.GetCreationTimeUtc(source) : default;
+
         // A random sibling name avoids clashing with concurrent exports of the same tree.
         var staging = $"{target}.filequery-{Guid.NewGuid:N}.tmp";
 
         try {
             var written = StreamCopy(source, staging, cancellationToken);
             File.Move(staging, target, overwrite: true);
+
+            if(options.PreserveTimestamps) {
+                ApplyTimestamps(target, lastWriteUtc, creationUtc);
+            }
+
             return written;
         }
         catch {
             TryDelete(staging);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Asynchronously copies one file through a temporary sibling so failures never leave
+    /// a truncated file; mirrors <see cref="CopyFile"/>.
+    /// </summary>
+    /// <param name="source">The absolute source file.</param>
+    /// <param name="target">The absolute destination file.</param>
+    /// <param name="options">The copy options.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task producing the bytes written, or <see langword="null"/> when the file was skipped.</returns>
+    /// <exception cref="IOException">Thrown when the copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    private static async Task<long?> CopyFileAsync(string source, string target, FileQueryCopyOptions options, CancellationToken cancellationToken) {
+        if(!ShouldCopyFile(target, options.Policy)) {
+            return null;
+        }
+
+        if(options.DryRun) {
+            await using var probe = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, COPY_BUFFER_SIZE, useAsync: true);
+            return probe.Length;
+        }
+
+        var parent = Path.GetDirectoryName(target);
+
+        if(!string.IsNullOrEmpty(parent)) {
+            Directory.CreateDirectory(parent);
+        }
+
+        var lastWriteUtc = options.PreserveTimestamps ? File.GetLastWriteTimeUtc(source) : default;
+        var creationUtc = options.PreserveTimestamps ? File.GetCreationTimeUtc(source) : default;
+
+        var staging = $"{target}.filequery-{Guid.NewGuid:N}.tmp";
+
+        try {
+            var written = await StreamCopyAsync(source, staging, cancellationToken).ConfigureAwait(false);
+            File.Move(staging, target, overwrite: true);
+
+            if(options.PreserveTimestamps) {
+                ApplyTimestamps(target, lastWriteUtc, creationUtc);
+            }
+
+            return written;
+        }
+        catch {
+            TryDelete(staging);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Applies the overwrite policy to an existing destination file target.
+    /// </summary>
+    /// <param name="target">The absolute destination file.</param>
+    /// <param name="policy">The overwrite policy.</param>
+    /// <returns><see langword="true"/> when the copy should proceed.</returns>
+    /// <exception cref="IOException">Thrown when the policy forbids overwriting or a directory blocks the file.</exception>
+    private static bool ShouldCopyFile(string target, FileQueryCopyPolicy policy) {
+        if(File.Exists(target) || Directory.Exists(target)) {
+            if(policy is FileQueryCopyPolicy.FailIfExists) {
+                throw new IOException($"The destination file already exists: '{target}'.");
+            }
+
+            if(policy is FileQueryCopyPolicy.Skip) {
+                return false;
+            }
+
+            if(Directory.Exists(target)) {
+                throw new IOException($"Cannot overwrite directory '{target}' with a file.");
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -297,6 +505,112 @@ public static class FileQueryExport {
         }
         finally {
             ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// Asynchronously streams a file with a pooled buffer, counting bytes and honoring cancellation.
+    /// </summary>
+    /// <param name="source">The absolute source file.</param>
+    /// <param name="staging">The absolute staging file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task producing the bytes written.</returns>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    private static async Task<long> StreamCopyAsync(string source, string staging, CancellationToken cancellationToken) {
+        var buffer = ArrayPool<byte>.Shared.Rent(COPY_BUFFER_SIZE);
+
+        try {
+            await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, COPY_BUFFER_SIZE, useAsync: true);
+            await using var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None, COPY_BUFFER_SIZE, useAsync: true);
+            long written = 0;
+            int read;
+
+            while((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken).ConfigureAwait(false)) > 0) {
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                written += read;
+            }
+
+            return written;
+        }
+        finally {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// Queues a timestamp stamp for every ancestor directory of a copied file, so implicitly
+    /// created parent directories also reflect their source counterparts.
+    /// </summary>
+    /// <param name="stamps">The pending stamps.</param>
+    /// <param name="sourceRoot">The root the source path is relative to.</param>
+    /// <param name="destination">The absolute destination directory.</param>
+    /// <param name="relativePath">The destination-relative file path.</param>
+    private static void RecordAncestorStamps(List<DirectoryStamp> stamps, string sourceRoot, string destination, string relativePath) {
+        var segments = relativePath.Split('/');
+        var current = string.Empty;
+
+        for(var i = 0; i < segments.Length - 1; i++) {
+            current = current.Length == 0 ? segments[i] : $"{current}/{segments[i]}";
+            var native = current.Replace('/', Path.DirectorySeparatorChar);
+            stamps.Add(new DirectoryStamp(Path.Combine(sourceRoot, native), Path.Combine(destination, native), current));
+        }
+    }
+
+    /// <summary>
+    /// Applies queued directory stamps deepest-first, after all files are in place, so
+    /// creating children cannot overwrite a parent stamp with its own creation time.
+    /// </summary>
+    /// <param name="stamps">The pending stamps.</param>
+    private static void ApplyDirectoryStamps(List<DirectoryStamp> stamps) {
+        var ready = stamps
+            .Distinct()
+            .Where(static s => Directory.Exists(s.Source) && Directory.Exists(s.Target))
+            .OrderByDescending(static s => s.RelativePath.Count(static c => c == '/'));
+
+        foreach(var stamp in ready) {
+            ApplyTimestamps(stamp.Target, Directory.GetLastWriteTimeUtc(stamp.Source), Directory.GetCreationTimeUtc(stamp.Source));
+        }
+    }
+
+    /// <summary>
+    /// Best-effort timestamp application: last-write time always; creation time only where
+    /// the platform supports setting it. Failures never fail the copy itself.
+    /// </summary>
+    /// <param name="target">The destination file or directory.</param>
+    /// <param name="lastWriteUtc">The source last-write time (UTC).</param>
+    /// <param name="creationUtc">The source creation time (UTC).</param>
+    private static void ApplyTimestamps(string target, DateTime lastWriteUtc, DateTime creationUtc) {
+        var isDirectory = Directory.Exists(target);
+
+        try {
+            if(isDirectory) {
+                Directory.SetCreationTimeUtc(target, creationUtc);
+            } else {
+                File.SetCreationTimeUtc(target, creationUtc);
+            }
+        }
+        catch(PlatformNotSupportedException) {
+            // Creation time cannot be set on this platform; last-write time still applies.
+        }
+        catch(IOException) {
+            // Best effort: timestamps are metadata polish, not copy correctness.
+        }
+        catch(UnauthorizedAccessException) {
+            // Best effort: timestamps are metadata polish, not copy correctness.
+        }
+
+        try {
+            if(isDirectory) {
+                Directory.SetLastWriteTimeUtc(target, lastWriteUtc);
+            } else {
+                File.SetLastWriteTimeUtc(target, lastWriteUtc);
+            }
+        }
+        catch(IOException) {
+            // Best effort: timestamps are metadata polish, not copy correctness.
+        }
+        catch(UnauthorizedAccessException) {
+            // Best effort: timestamps are metadata polish, not copy correctness.
         }
     }
 
@@ -335,8 +649,17 @@ public static class FileQueryExport {
     /// <summary>
     /// A single validated source-to-relative-path copy step.
     /// </summary>
+    /// <param name="SourceRoot">The root the source path is relative to.</param>
     /// <param name="Source">The absolute source path.</param>
     /// <param name="RelativePath">The destination-relative path.</param>
     /// <param name="IsDirectory">Whether the source is a directory.</param>
-    private sealed record CopyOperation(string Source, string RelativePath, bool IsDirectory);
+    private sealed record CopyOperation(string SourceRoot, string Source, string RelativePath, bool IsDirectory);
+
+    /// <summary>
+    /// A recreated directory pending a timestamp stamp from its source counterpart.
+    /// </summary>
+    /// <param name="Source">The absolute source directory.</param>
+    /// <param name="Target">The absolute destination directory.</param>
+    /// <param name="RelativePath">The destination-relative path (drives deepest-first ordering).</param>
+    private sealed record DirectoryStamp(string Source, string Target, string RelativePath);
 }
