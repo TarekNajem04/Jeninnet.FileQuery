@@ -33,6 +33,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_IGNORE_FILES = "--ignore-files";
     private const string OPTION_NAME_GLOBAL_IGNORE = "--global-ignore";
     private const string OPTION_NAME_STANDARD_EXCLUDES = "--standard-excludes";
+    private const string OPTION_NAME_CONFIG = "--config";
     private const string OPTION_NAME_REPO = "--repo";
     private const string OPTION_NAME_JSON = "--json";
 
@@ -44,12 +45,12 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// <summary>
     /// Gets the root directory option.
     /// </summary>
-    public Option<string> Root { get; }
+    public Option<string?> Root { get; }
 
     /// <summary>
     /// Gets the dialect option that forces a single pattern language.
     /// </summary>
-    public Option<string> Dialect { get; }
+    public Option<string?> Dialect { get; }
 
     /// <summary>
     /// Gets the option that disables recursion into subdirectories.
@@ -69,7 +70,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// <summary>
     /// Gets the symbolic link policy option.
     /// </summary>
-    public Option<string> Symlinks { get; }
+    public Option<string?> Symlinks { get; }
 
     /// <summary>
     /// Gets the option that applies the safe traversal preset (follow symbolic links with
@@ -130,6 +131,11 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     public Option<bool> StandardExcludes { get; }
 
     /// <summary>
+    /// Gets the option that loads a reusable JSON query profile (command-line flags win).
+    /// </summary>
+    public Option<string?> Config { get; }
+
+    /// <summary>
     /// Gets the option that roots the query at the enclosing Git repository and loads its
     /// ignore files with global-excludes auto-detection.
     /// </summary>
@@ -153,13 +159,13 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ZeroOrMore
         };
 
-        Root = new Option<string>(OPTION_NAME_ROOT, OPTION_ALIAS_ROOT) {
+        Root = new Option<string?>(OPTION_NAME_ROOT, OPTION_ALIAS_ROOT) {
             Description = "Root directory to search. Defaults to the current directory.",
             DefaultValueFactory = static _ => ".",
             Arity = ArgumentArity.ExactlyOne
         };
 
-        Dialect = new Option<string>(OPTION_NAME_DIALECT) {
+        Dialect = new Option<string?>(OPTION_NAME_DIALECT) {
             Description = "Force one pattern dialect: hybrid (default), gitignore, glob, or regex.",
             DefaultValueFactory = static _ => "hybrid",
             Arity = ArgumentArity.ExactlyOne
@@ -180,7 +186,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.Zero
         };
 
-        Symlinks = new Option<string>(OPTION_NAME_SYMLINKS) {
+        Symlinks = new Option<string?>(OPTION_NAME_SYMLINKS) {
             Description = "Symbolic link policy: ignore (default), follow, or follow-with-cycle-detection.",
             DefaultValueFactory = static _ => "ignore",
             Arity = ArgumentArity.ExactlyOne
@@ -249,6 +255,12 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.Zero
         };
 
+        Config = new Option<string?>(OPTION_NAME_CONFIG) {
+            Description = "Load a reusable JSON query profile. Explicit command-line flags override profile values.",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
         JsonOutput = new Option<bool>(OPTION_NAME_JSON) {
             Description = "Write one JSON object per line with path and metadata; combine with --explain for outcomes and reasons.",
             Arity = ArgumentArity.Zero
@@ -280,6 +292,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             GlobalIgnore,
             StandardExcludes,
             Repo,
+            Config,
             JsonOutput,
         ];
 }

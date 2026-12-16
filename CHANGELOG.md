@@ -37,6 +37,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`FailIfExists` default), dry-run counts, progress, and cancellation without partial files;
   multi-root batches scope by `RootPath`. Copy-only: move/delete stay out of scope. See
   `docs/guides/exporting-results.md`.
+- **Reusable query profiles**: new `--config` JSON profiles (comments + trailing commas
+  allowed, case-insensitive keys, unknown keys fail); CLI-overrides-file precedence;
+  trim-safe binding for AOT; safe to commit (settings only). See
+  `docs/guides/query-profiles.md`.
 
 ## [2.0.0] - 2026-11-02
 

@@ -97,6 +97,7 @@ Read [Engine architecture](architecture/engine-architecture.md) for the full des
 - [Error handling and validation](guides/error-handling-and-validation.md)
 - [Global tool](guides/global-tool.md)
 - [Diagnosing queries with doctor](guides/doctor.md)
+- [Reusable query profiles](guides/query-profiles.md)
 - [Exporting results](guides/exporting-results.md)
 - [CLI usage](guides/cli-usage.md)
 - [JSON output](guides/json-output.md)

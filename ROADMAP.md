@@ -194,7 +194,7 @@ simplifications, on the net10.0;net11.0 baseline.*
 - [x] **Result materialization** *(implemented in v2.1)*: safe copy-only `CopyTo` tree
   export with explicit overwrite policy, dry-run counts, progress, and cancellation without
   partial files; batches scope by `RootPath`. See `docs/guides/exporting-results.md`. *(TASK-22-05)*
-- [ ] **Reusable query profiles** *(moved from v2.2 proposals into v2.1)*: versionable
+- [x] **Reusable query profiles** *(implemented in v2.1)*: versionable
   `--config` JSON profiles with CLI-overrides-file precedence. *(TASK-22-06)*
 
 ---

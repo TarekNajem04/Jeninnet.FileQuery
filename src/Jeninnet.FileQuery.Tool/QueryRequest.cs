@@ -82,29 +82,34 @@ internal sealed record QueryRequest(
         request = null;
         error = null;
 
-        if(!TryReadDialect(parseResult, options, out var dialect, out error)) {
+        if(!TryReadProfile(parseResult, options, out var profile, out error)) {
             return false;
         }
 
-        if(!TryReadSymlinkPolicy(parseResult, options, out var symlinkPolicy, out error)) {
+        if(!TryReadDialect(parseResult, options, profile, out var dialect, out error)) {
             return false;
         }
 
-        if(!TryReadTraversal(parseResult, options, out var noRecursive, out var depth, out error)) {
+        if(!TryReadSymlinkPolicy(parseResult, options, profile, out var symlinkPolicy, out error)) {
             return false;
         }
 
-        if(!TryReadChangeBaseline(parseResult, options, out var changedSince, out var changedSinceDate, out error)) {
+        if(!TryReadTraversal(parseResult, options, profile, out var noRecursive, out var depth, out error)) {
             return false;
         }
 
-        if(!TryReadOutputModes(parseResult, options, out var explain, out var jsonOutput, out error)) {
+        if(!TryReadChangeBaseline(parseResult, options, profile, out var changedSince, out var changedSinceDate, out error)) {
+            return false;
+        }
+
+        if(!TryReadOutputModes(parseResult, options, profile, out var explain, out var jsonOutput, out error)) {
             return false;
         }
 
         if(!TryReadIgnoreOptions(
             parseResult,
             options,
+            profile,
             dialect,
             out var ignoreFiles,
             out var gitIgnoreOptions,
@@ -112,21 +117,29 @@ internal sealed record QueryRequest(
             return false;
         }
 
-        if(!TryResolveRoot(parseResult, options, out var root, out error)) {
+        if(!TryResolveRoot(parseResult, options, profile, out var root, out error)) {
             return false;
         }
 
-        if(parseResult.GetValue(options.Repo) && !TryResolveRepositoryRoot(root, out root, out error)) {
+        var repoMode = EffectiveFlag(parseResult, options.Repo, profile?.Repo);
+
+        if(repoMode && !TryResolveRepositoryRoot(root, out root, out error)) {
             return false;
         }
 
         var typedPatterns = dialect is null
-            ? BuildHybridPatterns(parseResult, options)
-            : BuildSpecificPatterns(parseResult, options, dialect);
+            ? BuildHybridPatterns(parseResult, options, profile)
+            : BuildSpecificPatterns(parseResult, options, dialect, profile);
 
         if(ignoreFiles && !HasExplicitPatterns(parseResult, options)) {
             RemoveFallbackIncludeAll(typedPatterns);
         }
+
+        var ignoreCase = EffectiveFlag(parseResult, options.IgnoreCase, profile?.IgnoreCase);
+        var relative = EffectiveFlag(parseResult, options.Relative, profile?.Relative);
+        var nullSeparated = EffectiveFlag(parseResult, options.NullSeparated, profile?.NullSeparated);
+        var countOnly = EffectiveFlag(parseResult, options.Count, profile?.Count);
+        var includeUntracked = !EffectiveFlag(parseResult, options.NoUntracked, profile?.NoUntracked);
 
         request = new QueryRequest(
             Root: root,
@@ -135,14 +148,14 @@ internal sealed record QueryRequest(
             MatchingMode: dialect?.MatchingMode ?? PatternMatchingMode.GitIgnore,
             RecurseSubdirectories: !noRecursive,
             MaxRecursionDepth: depth ?? FileQueryOptions.UNLIMITED_RECURSION_DEPTH,
-            CaseSensitivity: parseResult.GetValue(options.IgnoreCase) ? CaseSensitivity.Insensitive : CaseSensitivity.PlatformDefault,
+            CaseSensitivity: ignoreCase ? CaseSensitivity.Insensitive : CaseSensitivity.PlatformDefault,
             SymlinkPolicy: symlinkPolicy,
-            RelativePaths: parseResult.GetValue(options.Relative),
-            NullSeparated: parseResult.GetValue(options.NullSeparated),
-            CountOnly: parseResult.GetValue(options.Count),
+            RelativePaths: relative,
+            NullSeparated: nullSeparated,
+            CountOnly: countOnly,
             ChangedSince: string.IsNullOrWhiteSpace(changedSince) ? null : changedSince.Trim(),
             ChangedSinceDate: changedSinceDate,
-            IncludeUntracked: !parseResult.GetValue(options.NoUntracked),
+            IncludeUntracked: includeUntracked,
             Explain: explain,
             GitIgnoreFiles: gitIgnoreOptions,
             JsonOutput: jsonOutput
@@ -152,20 +165,69 @@ internal sealed record QueryRequest(
     }
 
     /// <summary>
+    /// Resolves an effective flag: an explicitly supplied command-line switch wins, then the
+    /// profile value, otherwise <see langword="false"/>.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="option">The option definition.</param>
+    /// <param name="profileValue">The profile value, when any.</param>
+    /// <returns>The effective value.</returns>
+    private static bool EffectiveFlag(ParseResult parseResult, Option<bool> option, bool? profileValue) =>
+        parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue ?? false;
+
+    /// <summary>
+    /// Resolves an effective text value: an explicitly supplied command-line option wins, then
+    /// the profile value, otherwise <see langword="null"/>.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="option">The option definition.</param>
+    /// <param name="profileValue">The profile value, when any.</param>
+    /// <returns>The effective value, or <see langword="null"/>.</returns>
+    private static string? EffectiveText(ParseResult parseResult, Option<string?> option, string? profileValue) =>
+        parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue;
+
+    /// <summary>
+    /// Reads and validates the <c>--config</c> query profile.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/> when no profile was supplied.</param>
+    /// <param name="error">The validation error, when any.</param>
+    /// <returns><see langword="true"/> when the profile is valid or absent.</returns>
+    private static bool TryReadProfile(
+        ParseResult parseResult,
+        ToolOptions options,
+        out QueryProfile? profile,
+        out string? error
+    ) {
+        profile = null;
+        var path = parseResult.GetValue(options.Config);
+
+        if(string.IsNullOrWhiteSpace(path)) {
+            error = null;
+            return true;
+        }
+
+        return QueryProfile.TryLoad(path.Trim(), out profile, out error);
+    }
+
+    /// <summary>
     /// Reads and validates the forced dialect option.
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="dialect">The parsed dialect, or <see langword="null"/> for Hybrid mode.</param>
     /// <param name="error">The validation error, when any.</param>
     /// <returns><see langword="true"/> when the value is valid.</returns>
     private static bool TryReadDialect(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out Dialect? dialect,
         out string? error
     ) {
-        var value = parseResult.GetValue(options.Dialect) ?? DIALECT_HYBRID;
+        var value = EffectiveText(parseResult, options.Dialect, profile?.Dialect) ?? DIALECT_HYBRID;
 
         if(TryParseDialect(value, out dialect)) {
             error = null;
@@ -182,23 +244,27 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="policy">The parsed policy.</param>
     /// <param name="error">The validation error, when any.</param>
     /// <returns><see langword="true"/> when the value is valid.</returns>
     private static bool TryReadSymlinkPolicy(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out SymlinkPolicy policy,
         out string? error
     ) {
-        var value = parseResult.GetValue(options.Symlinks) ?? SYMLINKS_IGNORE;
+        var value = EffectiveText(parseResult, options.Symlinks, profile?.Symlinks) ?? SYMLINKS_IGNORE;
 
         if(!TryParseSymlinkPolicy(value, out policy)) {
             error = $"Invalid --symlinks value '{value}'. Use ignore, follow, or follow-with-cycle-detection.";
             return false;
         }
 
-        if(parseResult.GetValue(options.Safe) && parseResult.GetResult(options.Symlinks) is not { Tokens.Count: > 0 }) {
+        var safe = EffectiveFlag(parseResult, options.Safe, profile?.Safe);
+
+        if(safe && parseResult.GetResult(options.Symlinks) is not { Tokens.Count: > 0 }) {
             policy = SymlinkPolicy.FollowWithCycleDetection;
         }
 
@@ -211,6 +277,7 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="noRecursive">Whether recursion is disabled.</param>
     /// <param name="depth">The maximum depth, when supplied.</param>
     /// <param name="error">The validation error, when any.</param>
@@ -218,12 +285,13 @@ internal sealed record QueryRequest(
     private static bool TryReadTraversal(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out bool noRecursive,
         out int? depth,
         out string? error
     ) {
-        noRecursive = parseResult.GetValue(options.NoRecursive);
-        depth = parseResult.GetValue(options.Depth);
+        noRecursive = EffectiveFlag(parseResult, options.NoRecursive, profile?.NoRecursive);
+        depth = parseResult.GetResult(options.Depth) is { Implicit: false } ? parseResult.GetValue(options.Depth) : profile?.Depth;
 
         if(noRecursive && depth.HasValue) {
             error = "Use either --no-recursive or --depth, not both.";
@@ -244,6 +312,7 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="changedSince">The commit baseline, when supplied.</param>
     /// <param name="changedSinceDate">The timestamp baseline, when supplied.</param>
     /// <param name="error">The validation error, when any.</param>
@@ -251,12 +320,13 @@ internal sealed record QueryRequest(
     private static bool TryReadChangeBaseline(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out string? changedSince,
         out DateTimeOffset? changedSinceDate,
         out string? error
     ) {
-        changedSince = parseResult.GetValue(options.ChangedSince);
-        var changedSinceDateValue = parseResult.GetValue(options.ChangedSinceDate);
+        changedSince = EffectiveText(parseResult, options.ChangedSince, profile?.ChangedSince);
+        var changedSinceDateValue = EffectiveText(parseResult, options.ChangedSinceDate, profile?.ChangedSinceDate);
         changedSinceDate = null;
 
         if(!string.IsNullOrWhiteSpace(changedSince) && !string.IsNullOrWhiteSpace(changedSinceDateValue)) {
@@ -286,6 +356,7 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="explain">Whether explain output is enabled.</param>
     /// <param name="jsonOutput">Whether JSON output is enabled.</param>
     /// <param name="error">The validation error, when any.</param>
@@ -293,12 +364,13 @@ internal sealed record QueryRequest(
     private static bool TryReadOutputModes(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out bool explain,
         out bool jsonOutput,
         out string? error
     ) {
-        explain = parseResult.GetValue(options.Explain);
-        jsonOutput = parseResult.GetValue(options.JsonOutput);
+        explain = EffectiveFlag(parseResult, options.Explain, profile?.Explain);
+        jsonOutput = EffectiveFlag(parseResult, options.JsonOutput, profile?.JsonOutput);
         error = GetOutputConflict(
             explain,
             jsonOutput,
@@ -342,6 +414,7 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="dialect">The forced dialect, or <see langword="null"/> for Hybrid mode.</param>
     /// <param name="ignoreFiles">Whether ignore-file loading is enabled.</param>
     /// <param name="gitIgnoreOptions">The ignore-file options, when enabled.</param>
@@ -350,15 +423,16 @@ internal sealed record QueryRequest(
     private static bool TryReadIgnoreOptions(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         Dialect? dialect,
         out bool ignoreFiles,
         out GitIgnoreOptions? gitIgnoreOptions,
         out string? error
     ) {
-        var repoMode = parseResult.GetValue(options.Repo);
-        var standardExcludes = parseResult.GetValue(options.StandardExcludes);
-        ignoreFiles = parseResult.GetValue(options.IgnoreFiles) || repoMode || standardExcludes;
-        var globalIgnore = parseResult.GetValue(options.GlobalIgnore);
+        var repoMode = EffectiveFlag(parseResult, options.Repo, profile?.Repo);
+        var standardExcludes = EffectiveFlag(parseResult, options.StandardExcludes, profile?.StandardExcludes);
+        ignoreFiles = EffectiveFlag(parseResult, options.IgnoreFiles, profile?.IgnoreFiles) || repoMode || standardExcludes;
+        var globalIgnore = EffectiveText(parseResult, options.GlobalIgnore, profile?.GlobalIgnore);
         gitIgnoreOptions = null;
 
         if(!ignoreFiles && !string.IsNullOrWhiteSpace(globalIgnore)) {
@@ -372,9 +446,9 @@ internal sealed record QueryRequest(
         }
 
         if(dialect is not null && HasTypedPatternOption(
-            parseResult.GetValue(options.Gitignore),
-            parseResult.GetValue(options.Glob),
-            parseResult.GetValue(options.RegularExpression))) {
+            EffectiveText(parseResult, options.Gitignore, profile?.Gitignore),
+            EffectiveText(parseResult, options.Glob, profile?.Glob),
+            EffectiveText(parseResult, options.RegularExpression, profile?.Regex))) {
             error = "The --gitignore, --glob, and --regex options cannot be combined with a forced --dialect.";
             return false;
         }
@@ -396,16 +470,18 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <param name="root">The absolute query root.</param>
     /// <param name="error">The validation error, when any.</param>
     /// <returns><see langword="true"/> when the root is valid.</returns>
     private static bool TryResolveRoot(
         ParseResult parseResult,
         ToolOptions options,
+        QueryProfile? profile,
         out string root,
         out string? error
     ) {
-        var rootValue = parseResult.GetValue(options.Root) ?? ".";
+        var rootValue = EffectiveText(parseResult, options.Root, profile?.Root) ?? ".";
         root = string.Empty;
 
         try {
@@ -479,20 +555,22 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <returns>The typed patterns.</returns>
     private static Dictionary<PatternKind, IEnumerable<string>> BuildHybridPatterns(
         ParseResult parseResult,
-        ToolOptions options
+        ToolOptions options,
+        QueryProfile? profile
     ) {
         var untyped = string.Join(
             PatternSplitter.DEFAULT_PATTERN_SEPARATOR,
-            CollectUntypedPatterns(parseResult, options));
+            CollectUntypedPatterns(parseResult, options, profile));
 
         var patterns = PatternBuilder.Build(
             patterns: untyped,
-            gitignore: parseResult.GetValue(options.Gitignore),
-            glob: parseResult.GetValue(options.Glob),
-            regex: parseResult.GetValue(options.RegularExpression));
+            gitignore: EffectiveText(parseResult, options.Gitignore, profile?.Gitignore),
+            glob: EffectiveText(parseResult, options.Glob, profile?.Glob),
+            regex: EffectiveText(parseResult, options.RegularExpression, profile?.Regex));
 
         return patterns.ToDictionary(
             static pair => pair.Key,
@@ -505,13 +583,15 @@ internal sealed record QueryRequest(
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
     /// <param name="dialect">The forced dialect.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <returns>The typed patterns.</returns>
     private static Dictionary<PatternKind, IEnumerable<string>> BuildSpecificPatterns(
         ParseResult parseResult,
         ToolOptions options,
-        Dialect dialect
+        Dialect dialect,
+        QueryProfile? profile
     ) {
-        var patterns = CollectUntypedPatterns(parseResult, options);
+        var patterns = CollectUntypedPatterns(parseResult, options, profile);
 
         if(patterns.Count == 0) {
             patterns = [dialect.IncludeAllPattern];
@@ -529,12 +609,24 @@ internal sealed record QueryRequest(
 
     /// <summary>
     /// Collects positional and <c>--patterns</c> values as individual patterns.
+    /// Command-line sources win as a group; otherwise the profile patterns apply.
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
     /// <returns>The individual patterns in command-line order.</returns>
-    private static List<string> CollectUntypedPatterns(ParseResult parseResult, ToolOptions options) {
+    private static List<string> CollectUntypedPatterns(ParseResult parseResult, ToolOptions options, QueryProfile? profile) {
         var patterns = new List<string>();
+
+        if(parseResult.GetResult(options.PositionalPatterns) is not { Implicit: false }
+            && parseResult.GetResult(options.Patterns) is not { Implicit: false }
+            && profile?.Patterns is not null) {
+            foreach(var value in profile.Patterns) {
+                patterns.AddRange(PatternSplitter.Split(value));
+            }
+
+            return patterns;
+        }
 
         foreach(var value in parseResult.GetValue(options.PositionalPatterns) ?? []) {
             patterns.AddRange(PatternSplitter.Split(value));
