@@ -67,8 +67,20 @@ dotnet-filequery "**;!*.log" --null | xargs -0 wc -l
 | `--no-untracked` | off | Exclude untracked files from a change-set query. |
 | `--ignore-files` | off | Load root/nested `.gitignore` files and `.git/info/exclude`. |
 | `--global-ignore <path>` | | Add an optional global Git ignore file. |
+| `--standard-excludes` | off | Exclude the curated junk-directory set; implies ignore-file loading. |
+| `--repo` | off | Root the query at the enclosing Git repository and auto-load its ignore files. |
+| `--safe` | off | Follow links with cycle detection and skip inaccessible entries. |
+| `--config <file>` | | Load a reusable JSON query profile; explicit flags win. |
 | `--json` | off | Write newline-delimited JSON objects with entry metadata; conflicts with `--null` and `--count`. |
 | `--explain` | off | Write one line per file with its include/exclude outcome and reason instead of paths. |
+
+```bash
+# Repository-aware search from any subdirectory
+dotnet-filequery --repo "**;!*.cs" --count
+
+# Saved, shareable queries
+dotnet-filequery --config queries/inventory.json
+```
 
 Patterns supplied through `--gitignore`, `--glob`, or `--regex` are typed explicitly and cannot be
 combined with a forced `--dialect`.
@@ -108,13 +120,30 @@ are not reported. `--explain` cannot be combined with `--count` or `--null`.
 
 This is the mode used by the [VS Code extension](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/ide-extension.md).
 
+## Diagnosing queries
+
+`dotnet-filequery doctor` explains empty or surprising results with a sectioned report
+(root, ignore files, pattern positions, resolved policy, bounded probe) and a
+machine-readable `reason:` line. Exit `0` means healthy, `2` invalid usage, `3` a diagnosed
+problem (`missing-root`, `invalid-pattern`, `zero-matches-patterns`, `zero-matches-ignored`,
+`zero-matches-baseline`, `root-empty`):
+
+```bash
+dotnet-filequery doctor --root . "**;!*.md" --ignore-files
+dotnet-filequery doctor --config queries/inventory.json
+```
+
+See the [doctor guide](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/doctor.md)
+and the [query profiles guide](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/query-profiles.md).
+
 ## Output and exit codes
 
 - Paths are absolute by default, one per line, in deterministic traversal order.
 - `--relative` makes them relative to the root; `--null` separates them with `\0`.
 - `--count` writes a single number.
 - Exit code `0` means the query completed (even when nothing matched), `1` means execution failed,
-  and `2` means the command line was invalid.
+  and `2` means the command line was invalid. `doctor` additionally returns `3` when it finds
+  a problem (see above).
 - Usage and error messages go to standard error, so piping standard output stays clean.
 
 ## Related packages

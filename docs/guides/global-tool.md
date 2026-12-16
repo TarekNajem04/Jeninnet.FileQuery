@@ -80,10 +80,50 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--no-untracked` | Exclude untracked files from a change-set query. |
 | `--explain` | Write per-file include/exclude reasons instead of matching paths. |
 | `--ignore-files` | Load root/nested `.gitignore`, `.git/info/exclude`, and optional global rules. |
-| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files`. |
+| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files` or `--repo`. |
+| `--standard-excludes` | Exclude the curated junk-directory set; implies ignore-file loading. See [Git Ignore Files](gitignore-files.md). |
+| `--repo` | Root the query at the enclosing Git repository and auto-load its ignore files. See [Repository Queries](repository-queries.md). |
+| `--safe` | Safe preset: follow links with cycle detection, skip inaccessible entries; an explicit `--symlinks` wins. |
+| `--relative` | Emit paths relative to the root instead of absolute paths. |
+| `--null` / `-0` | Separate paths with a NUL character instead of a newline. |
+| `--count` | Write only the number of matching files. |
 | `--json` | Write one JSON object per line with path and metadata; combines with `--explain` and diff-aware queries. |
+| `--config <file>` | Load a reusable JSON query profile; explicit flags win. See [Reusable Query Profiles](query-profiles.md). |
 
 `--no-recursive` and `--depth` are mutually exclusive.
+
+### Repository mode, safe preset, and standard excludes
+
+```bash
+# Search the whole repository from any subdirectory
+dotnet-filequery --repo "**;!*.cs" --count
+
+# Cycle-safe links without assembling the policy by hand
+dotnet-filequery --root . --safe "**"
+
+# Skip VCS metadata, dependencies, and build outputs in one flag
+dotnet-filequery --root . --standard-excludes "**"
+```
+
+`--repo` resolves `--root` to its enclosing repository and loads global excludes (including
+an auto-detected `core.excludesFile`), `.git/info/exclude`, and all `.gitignore` files with
+no further configuration. `--safe` bundles `follow-with-cycle-detection`, inaccessible-entry
+skipping, and skip-on-error; an explicit `--symlinks` value overrides the link policy.
+`--standard-excludes` inserts the curated junk-directory set at the lowest precedence, so
+explicit patterns and ignore files always win. See [Repository Queries](repository-queries.md)
+and [Git Ignore Files](gitignore-files.md).
+
+### Reusable query profiles
+
+```bash
+# Save the recurring query once, run it by name, override per run
+dotnet-filequery --config queries/inventory.json
+dotnet-filequery --config queries/inventory.json --depth 1
+```
+
+Profiles are versionable JSON files holding any query setting; explicitly supplied flags win
+over profile values. See [Reusable Query Profiles](query-profiles.md) for the schema and the
+documented examples (each executed by the test suite).
 
 ### Git ignore files
 
@@ -156,6 +196,7 @@ to render its include/exclude view.
 | `0` | The query completed, whether or not anything matched. |
 | `1` | Execution failed (missing root, malformed pattern, IO error). |
 | `2` | The command line was invalid. |
+| `3` | The `doctor` subcommand found a problem; the `reason:` line names it. |
 
 Errors are written to standard error, so they never contaminate piped output.
 
@@ -191,11 +232,39 @@ dotnet-filequery --depth 1
 
 # Ignore build output and dependency folders
 dotnet-filequery --gitignore "bin/;obj/;node_modules/"
+
+# Diagnose an empty result instead of guessing
+dotnet-filequery doctor --root . "**;!*.md"
+
+# Reuse a saved query profile
+dotnet-filequery --config queries/inventory.json
 ```
+
+---
+
+## The `doctor` subcommand
+
+When a query returns nothing — or excludes a file you expected — run the same query through
+`doctor` for a sectioned diagnosis (root, ignore files, pattern validation with positions,
+resolved policy, and a bounded probe) ending in `verdict:` and `reason:` lines:
+
+```bash
+dotnet-filequery doctor --root . "**;!*.md" --ignore-files
+dotnet-filequery doctor --config queries/inventory.json
+```
+
+Exit code `0` means healthy, `2` means invalid usage, and `3` means the diagnosis found a
+problem (the `reason:` line names it: `missing-root`, `invalid-pattern`,
+`zero-matches-patterns`, `zero-matches-ignored`, `zero-matches-baseline`, `root-empty`).
+Unknown flags are rejected instead of being silently treated as patterns. See
+[Diagnosing Queries with doctor](doctor.md).
 
 ---
 
 ## See also
 
 - [Command-Line Integration](cli-usage.md) — embedding the pattern options in your own CLI.
+- [Diagnosing Queries with doctor](doctor.md) — troubleshooting empty or surprising results.
+- [Reusable Query Profiles](query-profiles.md) — saving and sharing queries as JSON.
+- [Repository Queries](repository-queries.md) — rooting queries at the enclosing repository.
 - The `Jeninnet.FileQuery.Tool` package README documents the same options for NuGet consumers.

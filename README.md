@@ -75,7 +75,8 @@ foreach (var file in files)
 
 ### Global Tool
 
-The same engine is available as a terminal tool:
+The same engine is available as a terminal tool — handy for trying patterns before
+committing to them in code:
 
 ```bash
 dotnet tool install --global Jeninnet.FileQuery.Tool
@@ -83,6 +84,14 @@ dotnet tool install --global Jeninnet.FileQuery.Tool
 dotnet-filequery "**;!*.cs"           # every C# file
 dotnet-filequery --count --root src  # count files under src
 ```
+
+Beyond plain searching it helps you get queries right:
+
+*   **Diagnose empty results** with `dotnet-filequery doctor` (what is ignored, which
+    pattern is malformed and where, and the most likely cause with a next step).
+*   **Repository-aware runs** with `--repo`, **one-flag safe traversal** with `--safe`,
+    and **curated junk exclusion** with `--standard-excludes`.
+*   **Reusable JSON profiles** via `--config` for queries worth saving and sharing.
 
 See the [Global Tool guide](./docs/guides/global-tool.md) for the full option set and pipeline examples.
 
