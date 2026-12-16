@@ -44,6 +44,13 @@ public sealed record GitIgnoreOptions {
     public string? GlobalExcludesFile { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the curated standard-excludes directory set is loaded
+    /// with the lowest precedence, so explicit patterns, ignore files, and global excludes
+    /// always override it. Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool IncludeStandardExcludes { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the loader discovers the global excludes file
     /// automatically when no explicit path is supplied. Discovery reads
     /// <c>core.excludesFile</c> from the repository config, then falls back to the XDG

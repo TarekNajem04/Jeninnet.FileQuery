@@ -29,6 +29,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `FollowWithCycleDetection`, `IgnoreInaccessible(true)`, and the `Skip` error policy
   (last-writer-wins per option); new `--safe` CLI flag (an explicit `--symlinks` wins).
   See `docs/runtime/traversal-model.md`.
+- **Standard excludes preset**: new `FileQueryBuilder.WithStandardExcludes()` excludes the
+  curated junk-directory set with the lowest precedence; new `--standard-excludes` CLI flag
+  (implies ignore-file loading). See `docs/guides/gitignore-files.md`.
 
 ## [2.0.0] - 2026-11-02
 

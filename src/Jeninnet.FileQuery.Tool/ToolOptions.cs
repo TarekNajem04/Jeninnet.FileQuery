@@ -32,6 +32,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_EXPLAIN = "--explain";
     private const string OPTION_NAME_IGNORE_FILES = "--ignore-files";
     private const string OPTION_NAME_GLOBAL_IGNORE = "--global-ignore";
+    private const string OPTION_NAME_STANDARD_EXCLUDES = "--standard-excludes";
     private const string OPTION_NAME_REPO = "--repo";
     private const string OPTION_NAME_JSON = "--json";
 
@@ -121,6 +122,12 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the option that supplies an additional global Git ignore file.
     /// </summary>
     public Option<string?> GlobalIgnore { get; }
+
+    /// <summary>
+    /// Gets the option that excludes the curated set of well-known junk directories.
+    /// Implies ignore-file loading; composes with every other ignore option.
+    /// </summary>
+    public Option<bool> StandardExcludes { get; }
 
     /// <summary>
     /// Gets the option that roots the query at the enclosing Git repository and loads its
@@ -226,6 +233,11 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.Zero
         };
 
+        StandardExcludes = new Option<bool>(OPTION_NAME_STANDARD_EXCLUDES) {
+            Description = "Exclude well-known junk directories (VCS metadata, dependencies, build outputs). Implies ignore-file loading.",
+            Arity = ArgumentArity.Zero
+        };
+
         GlobalIgnore = new Option<string?>(OPTION_NAME_GLOBAL_IGNORE) {
             Description = "Additional global Git ignore file to load with --ignore-files. Relative paths are resolved against the root.",
             DefaultValueFactory = static _ => default,
@@ -266,6 +278,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Explain,
             IgnoreFiles,
             GlobalIgnore,
+            StandardExcludes,
             Repo,
             JsonOutput,
         ];

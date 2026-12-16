@@ -45,6 +45,7 @@ public sealed class FileQueryBuilder {
     private DateTimeOffset? _modifiedBefore;
     private FileAttributes _attributesToSkip = FileAttributes.None;
     private GitIgnoreOptions? _gitIgnoreFiles;
+    private bool _standardExcludes;
     private bool _includeDirectories;
 
     /// <summary>
@@ -572,6 +573,25 @@ public sealed class FileQueryBuilder {
     }
 
     /// <summary>
+    /// Excludes the curated set of well-known junk directories (version-control metadata,
+    /// restored dependencies, and build/test outputs) with the lowest precedence, so explicit
+    /// patterns and ignore files always override it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is shorthand for loading the standard-excludes preset through
+    /// <see cref="UseGitIgnoreFiles(GitIgnoreOptions)"/>; it can be combined with explicit
+    /// ignore-file settings, which are preserved. See the Git ignore guide for the full
+    /// directory list and per-entry rationale.
+    /// </para>
+    /// </remarks>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    public FileQueryBuilder WithStandardExcludes() {
+        _standardExcludes = true;
+        return this;
+    }
+
+    /// <summary>
     /// Includes matching directories in the result stream in addition to files.
     /// </summary>
     /// <remarks>
@@ -759,7 +779,9 @@ public sealed class FileQueryBuilder {
                 ModifiedAfter: _modifiedAfter,
                 ModifiedBefore: _modifiedBefore,
                 AttributesToSkip: _attributesToSkip,
-                GitIgnoreFiles: _gitIgnoreFiles,
+                GitIgnoreFiles: _standardExcludes
+                    ? (_gitIgnoreFiles ?? new GitIgnoreOptions()) with { IncludeStandardExcludes = true }
+                    : _gitIgnoreFiles,
                 IncludeDirectories: _includeDirectories
             ) {
                 IncludedPaths = _includedPaths

@@ -14,10 +14,10 @@ namespace Jeninnet.FileQuery.GitIgnore;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Precedence follows Git: global excludes, then <c>.git/info/exclude</c>, then the root
-/// <c>.gitignore</c>, then nested <c>.gitignore</c> files in parent-before-child order. The
-/// engine appends the caller's own patterns after the loaded rules, so explicit query patterns
-/// always win.
+/// Precedence follows Git: the standard-excludes preset (when enabled), then global
+/// excludes, then <c>.git/info/exclude</c>, then the root <c>.gitignore</c>, then nested
+/// <c>.gitignore</c> files in parent-before-child order. The engine appends the caller's
+/// own patterns after the loaded rules, so explicit query patterns always win.
 /// </para>
 /// <para>
 /// A rule from <c>sub/.gitignore</c> is scoped to <c>sub</c>: rules containing a slash are
@@ -47,6 +47,10 @@ internal static class GitIgnoreFileLoader {
         ArgumentException.ThrowIfNullOrEmpty(queryRoot);
 
         var patterns = new List<string>();
+
+        if(options.IncludeStandardExcludes) {
+            patterns.AddRange(StandardExcludes.Patterns);
+        }
 
         var globalPath = ResolveGlobalExcludesPath(options, fileSystem, queryRoot);
 

@@ -351,6 +351,32 @@ public sealed class QueryExecutionTests {
     }
 
     /// <summary>
+    /// Verifies that <c>--standard-excludes</c> excludes well-known junk directories.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldExcludeJunkDirectories_WhenStandardExcludesIsRequested() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--standard-excludes");
+
+        result.ExitCode.Should().Be(0);
+        AssertPaths(result.Output, environment, "a.txt", "b.log", "src/c.cs", "src/nested/d.cs");
+    }
+
+    /// <summary>
+    /// Verifies that an explicit negation pattern re-includes a file below a preset directory.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldHonorNegation_WithStandardExcludes() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--standard-excludes", "--patterns", "!bin/e.txt");
+
+        result.ExitCode.Should().Be(0);
+        AssertPaths(result.Output, environment, "a.txt", "b.log", "src/c.cs", "src/nested/d.cs", "bin/e.txt");
+    }
+
+    /// <summary>
     /// Verifies that <c>--safe</c> follows links with cycle detection and terminates on a
     /// cyclic tree.
     /// </summary>

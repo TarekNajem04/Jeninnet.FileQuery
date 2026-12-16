@@ -356,7 +356,8 @@ internal sealed record QueryRequest(
         out string? error
     ) {
         var repoMode = parseResult.GetValue(options.Repo);
-        ignoreFiles = parseResult.GetValue(options.IgnoreFiles) || repoMode;
+        var standardExcludes = parseResult.GetValue(options.StandardExcludes);
+        ignoreFiles = parseResult.GetValue(options.IgnoreFiles) || repoMode || standardExcludes;
         var globalIgnore = parseResult.GetValue(options.GlobalIgnore);
         gitIgnoreOptions = null;
 
@@ -381,7 +382,8 @@ internal sealed record QueryRequest(
         if(ignoreFiles) {
             gitIgnoreOptions = new GitIgnoreOptions {
                 GlobalExcludesFile = string.IsNullOrWhiteSpace(globalIgnore) ? null : globalIgnore.Trim(),
-                AutoDetectGlobalExcludes = repoMode && string.IsNullOrWhiteSpace(globalIgnore)
+                AutoDetectGlobalExcludes = repoMode && string.IsNullOrWhiteSpace(globalIgnore),
+                IncludeStandardExcludes = standardExcludes
             };
         }
 

@@ -187,7 +187,7 @@ simplifications, on the net10.0;net11.0 baseline.*
   `--repo` CLI flag. See `docs/guides/repository-queries.md`. *(TASK-22-01)*
 - [x] **Safe traversal preset** *(implemented in v2.1)*:
   `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
-- [ ] **Standard excludes preset** *(moved from v2.2 proposals into v2.1)*:
+- [x] **Standard excludes preset** *(implemented in v2.1)*:
   opt-in low-precedence junk-dir set. *(TASK-22-03)*
 - [x] **`filequery doctor`** *(implemented in v2.1)*: sectioned diagnosis
   for "why excluded / why zero results" (exit 0/2/3). See `docs/guides/doctor.md`. *(TASK-22-04)*
