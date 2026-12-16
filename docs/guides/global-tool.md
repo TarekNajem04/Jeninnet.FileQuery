@@ -22,6 +22,23 @@ dotnet-filequery --version
 dotnet-filequery --help
 ```
 
+### Updating a locally packed build during development
+
+A `dotnet tool update` against a local feed compares versions — and local builds usually
+keep the same version number (for example `2.1.0` throughout the whole pre-release).
+When the version did not change, the update is a silent no-op and you keep running the
+old binary. After re-packing, always uninstall first, then install:
+
+```bash
+dotnet pack src/Jeninnet.FileQuery.Tool/Jeninnet.FileQuery.Tool.csproj -c Release
+dotnet tool uninstall -g Jeninnet.FileQuery.Tool
+dotnet tool install -g Jeninnet.FileQuery.Tool --add-source ./artifacts --version 2.1.0
+```
+
+Then confirm the new build is active (`--help` must list the newest flags, e.g. `--config`).
+If a new flag is silently ignored or an old behavior persists, this stale-install trap is
+the first thing to check.
+
 ---
 
 ## Basic usage

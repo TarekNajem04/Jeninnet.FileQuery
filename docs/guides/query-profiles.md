@@ -9,6 +9,26 @@ dotnet-filequery --config queries/csharp-inventory.json
 dotnet-filequery --config queries/csharp-inventory.json --depth 1   # CLI wins for depth
 ```
 
+## Creating a profile with PowerShell
+
+```powershell
+New-Item -ItemType Directory -Force -Path queries
+Set-Content queries/inventory.json '{"root": ".","patterns": ["**", "!*.log"],"ignoreFiles": true,"standardExcludes": true}'
+dotnet-filequery --config queries/inventory.json
+```
+
+Single-quoted JSON avoids PowerShell interpolating the double quotes. The file above is a
+complete, working profile:
+
+```json
+{
+  "root": ".",
+  "patterns": ["**", "!*.log"],
+  "ignoreFiles": true,
+  "standardExcludes": true
+}
+```
+
 ## Minimal example
 
 ```json
@@ -40,10 +60,40 @@ dotnet-filequery --config queries/csharp-inventory.json --depth 1   # CLI wins f
 ```
 
 Comments and trailing commas are allowed. Property names are matched case-insensitively.
-Every key from the command line is supported (`patterns`, `gitignore`, `glob`, `regex`,
-`dialect`, `root`, `noRecursive`, `depth`, `ignoreCase`, `symlinks`, `relative`,
-`nullSeparated`, `count`, `changedSince`, `changedSinceDate`, `noUntracked`, `explain`,
-`ignoreFiles`, `globalIgnore`, `repo`, `safe`, `standardExcludes`, `jsonOutput`).
+
+## Full structure
+
+Every key is optional. The table shows the JSON type and the built-in default that
+applies when neither the profile nor the command line sets the value:
+
+| Key | Type | Default | Command-line equivalent |
+|---|---|---|---|
+| `patterns` | string[] | match all | positional patterns / `--patterns` |
+| `gitignore` | string (`;`-separated) | unset | `--gitignore` |
+| `glob` | string (`;`-separated) | unset | `--glob` |
+| `regex` | string (`;`-separated) | unset | `--regex` |
+| `dialect` | `hybrid`/`gitignore`/`glob`/`regex` | `hybrid` | `--dialect` |
+| `root` | string (path) | `.` | `--root` / `-r` |
+| `noRecursive` | boolean | `false` | `--no-recursive` |
+| `depth` | integer ≥ 0 | unlimited | `--depth` |
+| `ignoreCase` | boolean | platform default | `--ignore-case` |
+| `symlinks` | `ignore`/`follow`/`follow-with-cycle-detection` | `ignore` | `--symlinks` |
+| `relative` | boolean | `false` | `--relative` |
+| `nullSeparated` | boolean | `false` | `--null` / `-0` |
+| `count` | boolean | `false` | `--count` |
+| `changedSince` | string (revision) | unset | `--changed-since` |
+| `changedSinceDate` | string (ISO 8601) | unset | `--changed-since-date` |
+| `noUntracked` | boolean | `false` | `--no-untracked` |
+| `explain` | boolean | `false` | `--explain` |
+| `ignoreFiles` | boolean | `false` | `--ignore-files` |
+| `globalIgnore` | string (path) | unset | `--global-ignore` |
+| `repo` | boolean | `false` | `--repo` |
+| `safe` | boolean | `false` | `--safe` |
+| `standardExcludes` | boolean | `false` | `--standard-excludes` |
+| `jsonOutput` | boolean | `false` | `--json` |
+
+Unknown keys fail the load on purpose, so a typo can never hide silently. There is nothing
+else in the schema: no secrets, no credentials — profiles are safe to commit.
 
 ## Precedence
 

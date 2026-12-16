@@ -17,6 +17,16 @@ Update an existing installation:
 dotnet tool update --global Jeninnet.FileQuery.Tool
 ```
 
+When testing a locally packed pre-release, note that `update` compares versions: if the
+local build kept the same version number, the update is a silent no-op and the old binary
+keeps running. Uninstall first, then install from the local feed:
+
+```bash
+dotnet pack src/Jeninnet.FileQuery.Tool/Jeninnet.FileQuery.Tool.csproj -c Release
+dotnet tool uninstall --global Jeninnet.FileQuery.Tool
+dotnet tool install --global Jeninnet.FileQuery.Tool --add-source ./artifacts --version 2.1.0
+```
+
 ## Usage
 
 ```text
