@@ -199,6 +199,24 @@ simplifications, on the net10.0;net11.0 baseline.*
 
 ---
 
+## Hardening backlog (proposed — correctness and parity improvements)
+
+*Goal: close the known debts from `TECHNICAL_DEBT.md` / `RISKS_AND_ISSUES.md` / `TODO.md`
+before broadening scope further. Task files live in `private/Tasks/v2.1-hardening/`
+(local knowledge base, gitignored); breaking items are staged for a future major.*
+
+- [ ] **Anchor/invariant consolidation** — one anchor resolver, one `**` invariant. *(TASK-PH-01)*
+- [ ] **Bound Glob backtracking** — pathological patterns get a documented bound. *(TASK-PH-02)*
+- [ ] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path. *(TASK-PH-03/04)*
+- [ ] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
+- [ ] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options. *(TASK-PH-06)*
+- [ ] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
+- [ ] **Dead scaffolding removal**, **validator exception contract** (major). *(TASK-PH-08/09)*
+- [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**. *(TASK-PH-10/11/12)*
+- [ ] **`CopyTo` polish** — timestamp preservation + async overloads. *(TASK-PH-13)*
+
+---
+
 ## Deferred Capability Work (post-v2.0.0)
 
 The following work was evaluated and deliberately left out of v2.0.0. It is tracked in its own
