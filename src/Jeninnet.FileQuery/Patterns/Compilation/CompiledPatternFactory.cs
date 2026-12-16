@@ -19,12 +19,9 @@ namespace Jeninnet.FileQuery.Patterns.Compilation;
 /// <para>
 /// <strong>Performance design:</strong>
 /// When the caller already knows the <see cref="PatternKind"/>, the
-/// <c>Compile(PatternKind, …)</c> overloads bypass the
-/// <see cref="PatternCanonicalizer"/> → <see cref="PatternClassifier"/> chain
+/// <c>Compile(PatternKind, …)</c> overloads bypass the classification chain
 /// entirely and construct a <see cref="ClassifiedPatternSet"/> directly.
-/// This eliminates several intermediate heap allocations per call
-/// (a <see cref="HashSet{T}"/>, two <see cref="List{T}"/> instances,
-/// <see cref="CanonicalPatternSet"/>, and <see cref="ClassifiedPatternSet"/>).
+/// This eliminates several intermediate heap allocations per call.
 /// </para>
 /// </remarks>
 internal static class CompiledPatternFactory {
@@ -77,15 +74,8 @@ internal static class CompiledPatternFactory {
     /// <para>
     /// <strong>Performance:</strong> because the <see cref="PatternKind"/> is
     /// already known, this method constructs a <see cref="ClassifiedPatternSet"/>
-    /// directly without routing through <see cref="PatternCanonicalizer"/> or
-    /// <see cref="PatternClassifier"/>. The following intermediate allocations
-    /// are eliminated per call:
-    /// <list type="bullet">
-    ///   <item><see cref="CanonicalPatternInput"/> with an <c>ImmutableDictionary</c></item>
-    ///   <item><see cref="CanonicalPatternSet"/> and its internal <see cref="HashSet{T}"/></item>
-    ///   <item><see cref="ClassifiedPatternSet"/> produced by the classifier</item>
-    ///   <item>The temporary <see cref="Dictionary{TKey,TValue}"/> used to feed the canonicalizer</item>
-    /// </list>
+    /// directly without routing through the classifier. The intermediate
+    /// canonicalization and classification allocations are eliminated per call.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">

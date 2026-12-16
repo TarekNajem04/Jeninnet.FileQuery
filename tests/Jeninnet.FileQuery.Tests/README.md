@@ -321,10 +321,10 @@ public void Should_ReturnEmptySet_When_InputIsEmpty() {
     var input = "";
 
     // Act
-    var result = PatternCanonicalizer.Canonicalize(input);
+    var result = PatternClassifier.Classify(input);
 
     // Assert
-    result.Should().BeEmpty();
+    result.Should().Be(PatternKind.GitIgnore);
 }
 ```
 

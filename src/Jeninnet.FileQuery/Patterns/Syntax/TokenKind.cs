@@ -15,6 +15,15 @@ namespace Jeninnet.FileQuery.Patterns.Syntax;
 /// Use this enumeration to identify and process different pattern elements, including literals, wildcards, character sets, and regular expressions.
 /// The specific meaning of each token type depends on the pattern syntax supported by the consuming API.
 /// </remarks>
+/// <remarks>
+/// This enumeration is obsolete and scheduled for removal in the next major version; the
+/// compiler pipeline works directly with token types (<see cref="IPatternToken"/>).
+/// </remarks>
+// Obsolete until removal in the next major version; tracked in TASK-PH-08 (S1133 suppressed for this declaration).
+#pragma warning disable S1133
+[Obsolete("TokenKind is obsolete and scheduled for removal in the next major version.")]
+#pragma warning restore S1133
+// S1133: removal tracked in TASK-PH-08 for the next major version.
 public enum TokenKind {
     /// <summary>
     /// Represents a constant value in an expression or syntax tree.

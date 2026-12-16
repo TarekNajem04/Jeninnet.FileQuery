@@ -22,9 +22,6 @@ internal sealed class PatternCompilationContext {
     /// <summary> Tokenized segments (after lexical phase). </summary>
     public List<List<IPatternToken>>? Tokens { get; set; }
 
-    /// <summary> Canonicalized representation (optional). </summary>
-    public CanonicalPattern? Canonical { get; set; }
-
     /// <summary> Compiler-specific scratchpad. </summary>
     public PatternContext State { get; set; }
     public ICompiledPattern? Compiled { get; set; }

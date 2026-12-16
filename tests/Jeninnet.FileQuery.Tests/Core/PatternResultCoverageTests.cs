@@ -59,6 +59,9 @@ public class PatternResultCoverageTests {
     /// <summary>
     /// Verifies that <see cref="PatternSyntaxException"/> correctly preserves the error message and pattern.
     /// </summary>
+    // Justification: the type is obsolete-but-shipped until the next major removal;
+    // this test pins its behavior until then (CS0618 suppressed locally).
+#pragma warning disable CS0618
     [TestMethod]
     public void PatternSyntaxException_Message_Preserved() {
         const string msg = "syntax error";
@@ -66,4 +69,5 @@ public class PatternResultCoverageTests {
         ex.Message.Should().Be(msg);
         ex.Pattern.Should().Be("*.txt");
     }
+#pragma warning restore CS0618
 }

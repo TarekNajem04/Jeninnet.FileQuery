@@ -211,7 +211,8 @@ before broadening scope further. Task files live in `private/Tasks/v2.1-hardenin
 - [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
 - [x] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options. *(TASK-PH-06)*
 - [x] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
-- [ ] **Dead scaffolding removal**, **validator exception contract** (major). *(TASK-PH-08/09)*
+- [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major). *(TASK-PH-08)*
+- [ ] **Validator exception contract** (major). *(TASK-PH-09)*
 - [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**. *(TASK-PH-10/11/12)*
 - [ ] **`CopyTo` polish** — timestamp preservation + async overloads. *(TASK-PH-13)*
 

@@ -25,32 +25,6 @@ namespace Jeninnet.FileQuery.Patterns.Classification;
 internal static partial class PatternClassifier {
     private static readonly PatternAnalyzer _analyzer = new();
 
-    private static PatternKind ResolveType(CanonicalPattern pattern, PatternInterpretationMode mode) {
-        if(pattern.ExplicitType is not null) {
-            return pattern.ExplicitType.Value;
-        }
-
-        if(mode == PatternInterpretationMode.Specific) {
-            throw new PatternException($"Pattern '{pattern.Text}' requires an explicit PatternKind when interpretation mode is set to 'Specific'.");
-        }
-
-        return Classify(pattern.Text);
-    }
-
-    public static ClassifiedPatternSet Classify(CanonicalPatternSet input, PatternInterpretationMode mode) {
-        ArgumentNullException.ThrowIfNull(input);
-
-        var result = new List<ClassifiedPattern>();
-
-        foreach(var pattern in input.Patterns) {
-            var type = ResolveType(pattern, mode);
-
-            result.Add(new ClassifiedPattern(pattern.Text, type));
-        }
-
-        return new ClassifiedPatternSet { Patterns = result };
-    }
-
     /// <summary>
     /// Classifies a file pattern as GitIgnore, Glob, Regex, or Unknown.
     /// </summary>
