@@ -391,6 +391,7 @@ for the full design.
 | `RestrictToPaths` | Diff-aware allow-list |
 | `IncludeDirectories` | Yield directories from the same walk |
 | `WithDiagnostics` / `WithErrorRecovery` | Diagnostics and IO recovery |
+| `WithLimits` | Safety budgets (max entries/bytes/duration) with loud failure |
 | `Build` | Produce an immutable `FileQuery` |
 | `Execute` / `ExecuteAsync` | Path results |
 | `ExecuteEntries` / `ExecuteEntriesAsync` | `FileQueryEntry` metadata results |

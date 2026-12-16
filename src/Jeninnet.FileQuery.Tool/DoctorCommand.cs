@@ -49,6 +49,9 @@ internal static class DoctorCommand {
             options.NoRecursive,
             options.Symlinks,
             options.IgnoreCase,
+            options.MaxEntries,
+            options.MaxBytes,
+            options.MaxDurationSeconds,
             options.Patterns,
             options.Gitignore,
             options.Glob,
@@ -124,7 +127,12 @@ internal static class DoctorCommand {
 
         ReportPolicy(query, report);
 
-        return DiagnoseProbe(query, report);
+        try {
+            return DiagnoseProbe(query, report);
+        }
+        catch(FileQueryLimitExceededException exception) {
+            return report.Unhealthy("limit-exceeded", $"The safety budget stopped the probe: {exception.Message}");
+        }
     }
 
     /// <summary>
@@ -311,7 +319,19 @@ internal static class DoctorCommand {
         var depth = query.MaxRecursionDepth < 0 ? "unlimited" : query.MaxRecursionDepth.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var dialect = query.InterpretationMode is PatternInterpretationMode.Hybrid ? "hybrid" : query.MatchingMode.ToString().ToLowerInvariant();
         report.Line($"policy: case={query.CaseSensitivity.Resolve().ToString().ToLowerInvariant()}, symlinks={ToPolicyName(query.SymlinkPolicy)}, depth={depth}, dialect={dialect}, recurse={(query.RecurseSubdirectories ? "on" : "off")}");
+
+        if(query.Limits is { } limits) {
+            report.Line($"limits: entries={FormatLimit(limits.MaxEntries)}, bytes={FormatLimit(limits.MaxTotalBytes)}, duration={limits.MaxDuration?.ToString() ?? "unlimited"}");
+        }
     }
+
+    /// <summary>
+    /// Formats an optional numeric budget for the policy line.
+    /// </summary>
+    /// <param name="value">The budget value, or <see langword="null"/> for unlimited.</param>
+    /// <returns>The formatted value.</returns>
+    private static string FormatLimit(long? value) =>
+        value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unlimited";
 
     /// <summary>
     /// Converts a symlink policy to its command-line name.

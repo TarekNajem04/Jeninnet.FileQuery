@@ -169,6 +169,7 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
     /// <param name="frame">The current traversal frame.</param>
     /// <param name="result">The projected result when the entry is yielded.</param>
     /// <returns><see langword="true"/> when the entry produces a result.</returns>
+    /// <exception cref="FileQueryLimitExceededException">Thrown when a configured safety budget is exceeded.</exception>
     private static bool TryAdvance<T>(
         TraversalSession<T> session,
         FileSystemEntry entry,
@@ -178,6 +179,7 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
         session.CancellationToken.ThrowIfCancellationRequested();
         session.State.EntriesScanned++;
         session.EntriesScanned++;
+        CheckEntryBudget(session);
         ReportProgress(session.Plan, session.State, entry.FullPath);
 
         if(!TryProcessEntry(session, entry, frame, out var yieldedEntry) ||
@@ -186,12 +188,51 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
             return false;
         }
 
+        if(session.Limits?.MaxTotalBytes is { } maxBytes && !yieldedEntry.Value.IsDirectory) {
+            session.BudgetBytes += yieldedEntry.Value.Length;
+
+            if(session.BudgetBytes > maxBytes) {
+                throw new FileQueryLimitExceededException(
+                    FileQueryLimitKind.Bytes,
+                    $"Traversal exceeded the maximum total size of {maxBytes} bytes for matched files.");
+            }
+        }
+
         session.State.FilesMatched++;
         session.FilesMatched++;
         ReportProgress(session.Plan, session.State, yieldedEntry.Value.FullPath);
         result = session.Project(yieldedEntry.Value, session.PathBuffer);
 
         return true;
+    }
+
+    /// <summary>
+    /// Enforces the entry-count and duration budgets for one examined entry. Runs only
+    /// when limits are configured, so the unbounded hot path pays no checking cost.
+    /// </summary>
+    /// <typeparam name="T">The projected result type.</typeparam>
+    /// <param name="session">The active traversal session.</param>
+    /// <exception cref="FileQueryLimitExceededException">Thrown when the entry-count or duration budget is exceeded.</exception>
+    private static void CheckEntryBudget<T>(TraversalSession<T> session) {
+        var limits = session.Limits;
+
+        if(limits is null) {
+            return;
+        }
+
+        if(limits.MaxEntries is { } maxEntries && session.EntriesScanned > maxEntries) {
+            throw new FileQueryLimitExceededException(
+                FileQueryLimitKind.Entries,
+                $"Traversal exceeded the maximum of {maxEntries} scanned entries.");
+        }
+
+        if(session.BudgetStopwatch is { } stopwatch &&
+            limits.MaxDuration is { } maxDuration &&
+            stopwatch.Elapsed > maxDuration) {
+            throw new FileQueryLimitExceededException(
+                FileQueryLimitKind.Duration,
+                $"Traversal exceeded the maximum duration of {maxDuration}.");
+        }
     }
 
     /// <summary>
@@ -632,6 +673,9 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
                 : null;
 
             Visited?.Add(plan.FileSystem.ResolveRealPath(plan.RootDirectory));
+
+            Limits = plan.Traversal.Limits;
+            BudgetStopwatch = Limits?.MaxDuration is not null ? Stopwatch.StartNew() : null;
         }
 
         public TraversalPlan Plan { get; }
@@ -643,6 +687,9 @@ internal sealed class TraversalExecutor : ITraversalExecutor {
         public TraversalProgressState State { get; } = new();
         public long EntriesScanned;
         public long FilesMatched;
+        public FileQueryLimits? Limits { get; }
+        public Stopwatch? BudgetStopwatch { get; }
+        public long BudgetBytes;
 
         private static StringComparer GetPathComparer(CaseSensitivity caseSensitivity) =>
             caseSensitivity is CaseSensitivity.Insensitive

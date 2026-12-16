@@ -175,6 +175,20 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Verifies that a tripped safety budget is reported as a diagnosis, not a crash.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReportLimitExceeded_WhenMaxEntriesTripsProbe() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--max-entries", "0");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
+        result.Output.Should().Contain("reason: limit-exceeded");
+        result.Output.Should().Contain("limits: entries=0");
+    }
+
+    /// <summary>
     /// Verifies that doctor reports ancestor ignore files for a subdirectory query.
     /// </summary>
     [TestMethod]

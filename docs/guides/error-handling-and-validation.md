@@ -105,6 +105,7 @@ token.
 | Root does not exist | `DirectoryNotFoundException` at `Build()` |
 | Typed pattern conflicts with the selected matching mode | `InvalidOperationException` |
 | Invalid size/date range | `ArgumentOutOfRangeException` or `ArgumentException` |
+| Safety budget exceeded (`WithLimits`) | `FileQueryLimitExceededException` with `Kind` = `Entries`/`Bytes`/`Duration` |
 | Pattern cannot be classified or compiled | `PatternException` |
 
 ## Provider-specific failures

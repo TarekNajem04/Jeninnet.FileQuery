@@ -85,6 +85,9 @@ dotnet-filequery "**;!*.log" --null | xargs -0 wc -l
 | `--watch-debounce-ms <n>` | 250 | Debounce interval in milliseconds; requires `--watch`. |
 | `--copy-to <dir>` | | Export matches to a destination directory instead of printing them. |
 | `--copy-policy <policy>` | `fail-if-exists` | `fail-if-exists`, `skip`, or `overwrite`; requires `--copy-to`. |
+| `--max-entries <n>` | unlimited | Maximum entries examined before failing (safety budget). |
+| `--max-bytes <n>` | unlimited | Maximum total size of matched files before failing (safety budget). |
+| `--max-duration-seconds <n>` | unlimited | Maximum traversal duration in seconds before failing (safety budget). |
 | `--json` | off | Write newline-delimited JSON objects with entry metadata; conflicts with `--null` and `--count`. |
 | `--explain` | off | Write one line per file with its include/exclude outcome and reason instead of paths. |
 

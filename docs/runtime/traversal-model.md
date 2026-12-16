@@ -124,6 +124,25 @@ var query = FileQuery.From(root)
     .Build();
 ```
 
+### Safety budgets
+
+Optional budgets bound traversal work on hostile or unexpectedly huge trees. They are
+off by default; when configured, exceeding one throws
+`FileQueryLimitExceededException` (with a `Kind` of `Entries`, `Bytes`, or `Duration`)
+instead of silently truncating — entries yielded before the crossing entry stay valid.
+
+```csharp
+var files = FileQuery.From(root)
+    .WithLimits(new FileQueryLimits(
+        MaxEntries: 100_000,                          // entries examined (files + dirs)
+        MaxTotalBytes: 512L * 1024 * 1024,            // matched-file bytes yielded
+        MaxDuration: TimeSpan.FromSeconds(30)))      // checked per entry
+    .Execute();
+```
+
+Exactly-at-limit succeeds; one past it trips before that entry is yielded. The CLI twins
+are `--max-entries`, `--max-bytes`, and `--max-duration-seconds`.
+
 ---
 
 ## Inaccessible Directories

@@ -212,7 +212,8 @@ staged for a future major.*
 - [x] **Wildcard ancestor rebasing** for deeper Git roots.
 - [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
 - [ ] **Validator exception contract** (major).
-- [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**.
+- [x] **Safety budgets** — opt-in entries/bytes/duration caps with loud failure.
+- [ ] **Aggregated validation errors**, **CI/test hardening**.
 - [ ] **`CopyTo` polish** — timestamp preservation + async overloads.
 
 ---

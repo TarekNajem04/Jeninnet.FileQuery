@@ -49,7 +49,8 @@ internal sealed class TraversalPlanBuilder(IFileSystem fileSystem, PatternPipeli
             options.Traversal.Strategy,
             options.Traversal.SymlinkPolicy,
             options.Traversal.UseAsync,
-            options.ErrorRecovery
+            options.ErrorRecovery,
+            options.Limits
         );
 
         // ===== Matching configuration =====

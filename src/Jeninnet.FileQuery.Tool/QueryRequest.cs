@@ -36,6 +36,7 @@ namespace Jeninnet.FileQuery.Tool;
 /// <param name="WatchDebounce">The watch debounce interval.</param>
 /// <param name="CopyTo">The absolute export destination, or <see langword="null"/> when not exporting.</param>
 /// <param name="CopyPolicy">The export overwrite policy.</param>
+/// <param name="Limits">The optional traversal safety budgets, or <see langword="null"/> when unbounded.</param>
 internal sealed record QueryRequest(
     string Root,
     IReadOnlyDictionary<PatternKind, IEnumerable<string>> TypedPatterns,
@@ -57,7 +58,8 @@ internal sealed record QueryRequest(
     bool Watch,
     TimeSpan WatchDebounce,
     string? CopyTo,
-    FileQueryCopyPolicy CopyPolicy
+    FileQueryCopyPolicy CopyPolicy,
+    FileQueryLimits? Limits
 ) {
     private const string DIALECT_HYBRID = "hybrid";
     private const string DIALECT_GITIGNORE = "gitignore";
@@ -153,6 +155,10 @@ internal sealed record QueryRequest(
             return false;
         }
 
+        if(!TryReadLimits(parseResult, options, profile, out var limits, out error)) {
+            return false;
+        }
+
         var typedPatterns = dialect is null
             ? BuildHybridPatterns(parseResult, options, profile)
             : BuildSpecificPatterns(parseResult, options, dialect, profile);
@@ -188,7 +194,8 @@ internal sealed record QueryRequest(
             Watch: watch,
             WatchDebounce: watchDebounce,
             CopyTo: copyDestination,
-            CopyPolicy: copyPolicy
+            CopyPolicy: copyPolicy,
+            Limits: limits
         );
 
         return true;
@@ -226,6 +233,64 @@ internal sealed record QueryRequest(
     /// <returns>The effective value, or <see langword="null"/>.</returns>
     private static int? EffectiveInt(ParseResult parseResult, Option<int?> option, int? profileValue) =>
         parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue;
+
+    /// <summary>
+    /// Resolves an effective long value: an explicitly supplied command-line option wins,
+    /// then the profile value, otherwise <see langword="null"/>.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="option">The option definition.</param>
+    /// <param name="profileValue">The profile value, when any.</param>
+    /// <returns>The effective value, or <see langword="null"/>.</returns>
+    private static long? EffectiveLong(ParseResult parseResult, Option<long?> option, long? profileValue) =>
+        parseResult.GetResult(option) is { Implicit: false } ? parseResult.GetValue(option) : profileValue;
+
+    /// <summary>
+    /// Reads and validates the optional safety budgets.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="options">The tool option definitions.</param>
+    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
+    /// <param name="limits">The composed budgets, or <see langword="null"/> when none were supplied.</param>
+    /// <param name="error">The validation error, when any.</param>
+    /// <returns><see langword="true"/> when the values are valid.</returns>
+    private static bool TryReadLimits(
+        ParseResult parseResult,
+        ToolOptions options,
+        QueryProfile? profile,
+        out FileQueryLimits? limits,
+        out string? error
+    ) {
+        limits = null;
+        var maxEntries = EffectiveLong(parseResult, options.MaxEntries, profile?.MaxEntries);
+        var maxBytes = EffectiveLong(parseResult, options.MaxBytes, profile?.MaxBytes);
+        var maxDurationSeconds = EffectiveInt(parseResult, options.MaxDurationSeconds, profile?.MaxDurationSeconds);
+
+        if(maxEntries is < 0) {
+            error = "--max-entries must be zero or greater.";
+            return false;
+        }
+
+        if(maxBytes is < 0) {
+            error = "--max-bytes must be zero or greater.";
+            return false;
+        }
+
+        if(maxDurationSeconds is < 0) {
+            error = "--max-duration-seconds must be zero or greater.";
+            return false;
+        }
+
+        if(maxEntries is not null || maxBytes is not null || maxDurationSeconds is not null) {
+            limits = new FileQueryLimits(
+                MaxEntries: maxEntries,
+                MaxTotalBytes: maxBytes,
+                MaxDuration: maxDurationSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null);
+        }
+
+        error = null;
+        return true;
+    }
 
     /// <summary>
     /// Reads and validates the <c>--config</c> query profile.

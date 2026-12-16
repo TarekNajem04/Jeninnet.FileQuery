@@ -49,6 +49,9 @@ namespace Jeninnet.FileQuery.Tool;
 /// <param name="WatchDebounceMs">The --watch-debounce-ms value.</param>
 /// <param name="CopyTo">The --copy-to value.</param>
 /// <param name="CopyPolicy">The --copy-policy value.</param>
+/// <param name="MaxEntries">The --max-entries value.</param>
+/// <param name="MaxBytes">The --max-bytes value.</param>
+/// <param name="MaxDurationSeconds">The --max-duration-seconds value.</param>
 /// <param name="JsonOutput">The --json value.</param>
 internal sealed record QueryProfile(
     string[]? Patterns = null,
@@ -77,6 +80,9 @@ internal sealed record QueryProfile(
     int? WatchDebounceMs = null,
     string? CopyTo = null,
     string? CopyPolicy = null,
+    long? MaxEntries = null,
+    long? MaxBytes = null,
+    int? MaxDurationSeconds = null,
     bool? JsonOutput = null
 ) {
     /// <summary>

@@ -37,6 +37,9 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_WATCH_DEBOUNCE_MS = "--watch-debounce-ms";
     private const string OPTION_NAME_COPY_TO = "--copy-to";
     private const string OPTION_NAME_COPY_POLICY = "--copy-policy";
+    private const string OPTION_NAME_MAX_ENTRIES = "--max-entries";
+    private const string OPTION_NAME_MAX_BYTES = "--max-bytes";
+    private const string OPTION_NAME_MAX_DURATION_SECONDS = "--max-duration-seconds";
     private const string OPTION_NAME_REPO = "--repo";
     private const string OPTION_NAME_JSON = "--json";
 
@@ -157,6 +160,21 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the option that sets the export overwrite policy. Requires <c>--copy-to</c>.
     /// </summary>
     public Option<string?> CopyPolicy { get; }
+
+    /// <summary>
+    /// Gets the option that bounds the number of entries examined during traversal.
+    /// </summary>
+    public Option<long?> MaxEntries { get; }
+
+    /// <summary>
+    /// Gets the option that bounds the total size of matched files.
+    /// </summary>
+    public Option<long?> MaxBytes { get; }
+
+    /// <summary>
+    /// Gets the option that bounds the traversal duration in seconds.
+    /// </summary>
+    public Option<int?> MaxDurationSeconds { get; }
 
     /// <summary>
     /// Gets the option that roots the query at the enclosing Git repository and loads its
@@ -307,6 +325,24 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ExactlyOne
         };
 
+        MaxEntries = new Option<long?>(OPTION_NAME_MAX_ENTRIES) {
+            Description = "Maximum number of entries to examine before failing (safety budget).",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+        MaxBytes = new Option<long?>(OPTION_NAME_MAX_BYTES) {
+            Description = "Maximum total size in bytes of matched files before failing (safety budget).",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
+        MaxDurationSeconds = new Option<int?>(OPTION_NAME_MAX_DURATION_SECONDS) {
+            Description = "Maximum traversal duration in seconds before failing (safety budget).",
+            DefaultValueFactory = static _ => default,
+            Arity = ArgumentArity.ExactlyOne
+        };
+
         JsonOutput = new Option<bool>(OPTION_NAME_JSON) {
             Description = "Write one JSON object per line with path and metadata; combine with --explain for outcomes and reasons.",
             Arity = ArgumentArity.Zero
@@ -343,6 +379,9 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             WatchDebounceMs,
             CopyTo,
             CopyPolicy,
+            MaxEntries,
+            MaxBytes,
+            MaxDurationSeconds,
             JsonOutput,
         ];
 }

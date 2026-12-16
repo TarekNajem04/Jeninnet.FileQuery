@@ -243,7 +243,8 @@ internal static class QueryRunner {
             Traversal: new TraversalOptions(SymlinkPolicy: request.SymlinkPolicy),
             AuditMatches: diagnostics is not null,
             Diagnostics: diagnostics,
-            GitIgnoreFiles: request.GitIgnoreFiles) {
+            GitIgnoreFiles: request.GitIgnoreFiles,
+            Limits: request.Limits) {
             IncludedPaths = includedPaths
         });
 

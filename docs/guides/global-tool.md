@@ -110,6 +110,9 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--watch-debounce-ms <n>` | Debounce interval in milliseconds for `--watch` (default 250); requires `--watch`. |
 | `--copy-to <dir>` | Export matches to a destination directory instead of printing them. |
 | `--copy-policy <policy>` | `fail-if-exists` (default), `skip`, or `overwrite`; requires `--copy-to`. |
+| `--max-entries <n>` | Maximum entries examined before failing (safety budget). |
+| `--max-bytes <n>` | Maximum total size of matched files before failing (safety budget). |
+| `--max-duration-seconds <n>` | Maximum traversal duration in seconds before failing (safety budget). |
 
 `--no-recursive` and `--depth` are mutually exclusive.
 

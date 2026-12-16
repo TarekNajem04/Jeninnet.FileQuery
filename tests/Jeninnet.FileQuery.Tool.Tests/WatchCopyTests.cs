@@ -46,6 +46,31 @@ public sealed class WatchCopyTests {
     }
 
     /// <summary>
+    /// Verifies that safety budget flags map onto the request limits.
+    /// </summary>
+    [TestMethod]
+    public void Request_ShouldMapSafetyBudgets() {
+        var request = ParseRequest("--max-entries", "5", "--max-bytes", "100", "--max-duration-seconds", "30");
+
+        request.Limits.Should().NotBeNull();
+        request.Limits!.MaxEntries.Should().Be(5);
+        request.Limits.MaxTotalBytes.Should().Be(100);
+        request.Limits.MaxDuration.Should().Be(TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>
+    /// Verifies that a negative safety budget is a usage error.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenMaxEntriesIsNegative() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--max-entries", "-1");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+    }
+
+    /// <summary>
     /// Verifies that <c>--copy-policy</c> requires <c>--copy-to</c>.
     /// </summary>
     [TestMethod]

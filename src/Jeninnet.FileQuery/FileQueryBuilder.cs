@@ -37,6 +37,7 @@ public sealed class FileQueryBuilder {
     private bool _auditMatches;
     private IProgress<FileQueryDiagnostic>? _diagnostics;
     private FileQueryErrorRecoveryOptions? _errorRecovery;
+    private FileQueryLimits? _limits;
     private List<string>? _includedPaths;
     private long? _minSize;
     private long? _maxSize;
@@ -463,6 +464,24 @@ public sealed class FileQueryBuilder {
     }
 
     /// <summary>
+    /// Configures optional traversal safety budgets (entries scanned, matched bytes, duration).
+    /// </summary>
+    /// <remarks>
+    /// Budgets are opt-in guardrails for untrusted or unexpectedly huge trees. Exceeding a
+    /// budget throws <see cref="FileQueryLimitExceededException"/> instead of silently
+    /// truncating results; entries yielded before the crossing entry remain valid.
+    /// </remarks>
+    /// <param name="limits">The safety budgets to apply.</param>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="limits"/> is <see langword="null"/>.</exception>
+    public FileQueryBuilder WithLimits(FileQueryLimits limits) {
+        ArgumentNullException.ThrowIfNull(limits);
+
+        _limits = limits;
+        return this;
+    }
+
+    /// <summary>
     /// Applies the safe traversal preset: follow symbolic links with cycle detection, skip
     /// inaccessible entries, and skip recoverable IO errors.
     /// </summary>
@@ -799,7 +818,8 @@ public sealed class FileQueryBuilder {
                 GitIgnoreFiles: _standardExcludes
                     ? (_gitIgnoreFiles ?? new GitIgnoreOptions()) with { IncludeStandardExcludes = true }
                     : _gitIgnoreFiles,
-                IncludeDirectories: _includeDirectories
+                IncludeDirectories: _includeDirectories,
+                Limits: _limits
             ) {
                 IncludedPaths = _includedPaths
             }

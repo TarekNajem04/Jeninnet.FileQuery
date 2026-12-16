@@ -94,6 +94,9 @@ applies when neither the profile nor the command line sets the value:
 | `watchDebounceMs` | integer ≥ 0 | `250` | `--watch-debounce-ms` |
 | `copyTo` | string (path) | unset | `--copy-to` |
 | `copyPolicy` | `fail-if-exists`/`skip`/`overwrite` | `fail-if-exists` | `--copy-policy` |
+| `maxEntries` | integer ≥ 0 | unlimited | `--max-entries` |
+| `maxBytes` | integer ≥ 0 | unlimited | `--max-bytes` |
+| `maxDurationSeconds` | integer ≥ 0 | unlimited | `--max-duration-seconds` |
 | `jsonOutput` | boolean | `false` | `--json` |
 
 Unknown keys fail the load on purpose, so a typo can never hide silently. There is nothing
