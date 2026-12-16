@@ -170,7 +170,8 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 
 ## v2.1.0 (in progress — this branch)
 
-*Goal: finish the two measurements/features left open after v2.0.0, on the net10.0;net11.0 baseline.*
+*Goal: finish the measurements/features left open after v2.0.0 plus six filesystem
+simplifications, on the net10.0;net11.0 baseline.*
 
 - [ ] **Performance re-baseline on .NET 11** *(moved from Phase 6)*: refresh
   `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak
@@ -181,6 +182,19 @@ unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hard
 - [x] **H-16 Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
   continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
   Physical filesystems only. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
+- [ ] **Repository-aware entry point** *(moved from v2.2 proposals into v2.1)*:
+  `FromRepository` finds the repo root and auto-loads excludes incl. `core.excludesFile`.
+  *(TASK-22-01)*
+- [ ] **Safe traversal preset** *(moved from v2.2 proposals into v2.1)*:
+  `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
+- [ ] **Standard excludes preset** *(moved from v2.2 proposals into v2.1)*:
+  opt-in low-precedence junk-dir set. *(TASK-22-03)*
+- [ ] **`filequery doctor`** *(moved from v2.2 proposals into v2.1)*: sectioned diagnosis
+  for "why excluded / why zero results". *(TASK-22-04)*
+- [ ] **Result materialization** *(moved from v2.2 proposals into v2.1)*: safe copy-only
+  `CopyTo` tree export with dry-run and progress. *(TASK-22-05)*
+- [ ] **Reusable query profiles** *(moved from v2.2 proposals into v2.1)*: versionable
+  `--config` JSON profiles with CLI-overrides-file precedence. *(TASK-22-06)*
 
 ---
 
@@ -192,27 +206,6 @@ group so it cannot be mistaken for release scope.
 - [x] **H-16 Watch mode** *(moved to the v2.1.0 scope above; completed there)*:
   `FileSystemWatcher`-backed continuous queries. Prerequisites (entry metadata, single-path
   matching, `.gitignore` ingestion) are complete. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
-
----
-
-## v2.2.0 (proposed — not scheduled, pending owner approval)
-
-*Goal: simplify the filesystem workflows users still assemble by hand. All six are additive
-(minor-release compatible); none changes defaults or existing signatures. Task files live in
-`private/Tasks/v2.2-proposals/` (local knowledge base, gitignored).*
-
-- [ ] **Repository-aware entry point** (`FromRepository`): find the enclosing repo root,
-  auto-load global/info excludes, discover `core.excludesFile`. *(TASK-22-01)*
-- [ ] **Safe traversal preset** (`WithSafeDefaults` + `--safe`): one-call pit of success
-  over the `Follow` cycle footgun. *(TASK-22-02)*
-- [ ] **Standard excludes preset** (`WithStandardExcludes`): opt-in low-precedence junk-dir
-  set that explicit patterns always override. *(TASK-22-03)*
-- [ ] **`filequery doctor`**: sectioned diagnosis for "why excluded / why zero results".
-  *(TASK-22-04)*
-- [ ] **Result materialization** (`CopyTo` export): safe copy-only tree export with dry-run
-  and progress; move/delete stay out of scope. *(TASK-22-05)*
-- [ ] **Reusable query profiles** (`--config` file): versionable, trim-safe JSON profiles
-  with CLI-overrides-file precedence. *(TASK-22-06)*
 
 ---
 
