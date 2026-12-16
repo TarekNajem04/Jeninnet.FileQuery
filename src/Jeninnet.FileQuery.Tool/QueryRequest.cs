@@ -116,6 +116,10 @@ internal sealed record QueryRequest(
             return false;
         }
 
+        if(parseResult.GetValue(options.Repo) && !TryResolveRepositoryRoot(root, out root, out error)) {
+            return false;
+        }
+
         var typedPatterns = dialect is null
             ? BuildHybridPatterns(parseResult, options)
             : BuildSpecificPatterns(parseResult, options, dialect);
@@ -328,7 +332,8 @@ internal sealed record QueryRequest(
     }
 
     /// <summary>
-    /// Reads and validates the Git ignore-file options.
+    /// Reads and validates the Git ignore-file options. Repository mode implies ignore-file
+    /// loading with global-excludes auto-detection.
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
@@ -345,17 +350,18 @@ internal sealed record QueryRequest(
         out GitIgnoreOptions? gitIgnoreOptions,
         out string? error
     ) {
-        ignoreFiles = parseResult.GetValue(options.IgnoreFiles);
+        var repoMode = parseResult.GetValue(options.Repo);
+        ignoreFiles = parseResult.GetValue(options.IgnoreFiles) || repoMode;
         var globalIgnore = parseResult.GetValue(options.GlobalIgnore);
         gitIgnoreOptions = null;
 
         if(!ignoreFiles && !string.IsNullOrWhiteSpace(globalIgnore)) {
-            error = "--global-ignore requires --ignore-files.";
+            error = "--global-ignore requires --ignore-files or --repo.";
             return false;
         }
 
         if(ignoreFiles && dialect is not null && dialect.MatchingMode is not PatternMatchingMode.GitIgnore) {
-            error = "--ignore-files requires GitIgnore semantics. Remove the forced --dialect or use --dialect gitignore.";
+            error = "--ignore-files requires GitIgnore semantics (--repo implies ignore-file loading). Remove the forced --dialect or use --dialect gitignore.";
             return false;
         }
 
@@ -369,7 +375,8 @@ internal sealed record QueryRequest(
 
         if(ignoreFiles) {
             gitIgnoreOptions = new GitIgnoreOptions {
-                GlobalExcludesFile = string.IsNullOrWhiteSpace(globalIgnore) ? null : globalIgnore.Trim()
+                GlobalExcludesFile = string.IsNullOrWhiteSpace(globalIgnore) ? null : globalIgnore.Trim(),
+                AutoDetectGlobalExcludes = repoMode && string.IsNullOrWhiteSpace(globalIgnore)
             };
         }
 
@@ -399,6 +406,25 @@ internal sealed record QueryRequest(
         }
         catch(Exception exception) when(exception is ArgumentException or NotSupportedException or PathTooLongException) {
             error = $"Invalid --root value '{rootValue}': {exception.Message}";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves the enclosing Git repository root for repository mode.
+    /// </summary>
+    /// <param name="root">The absolute start directory; replaced by the repository root.</param>
+    /// <param name="repositoryRoot">The absolute repository root.</param>
+    /// <param name="error">The validation error, when any.</param>
+    /// <returns><see langword="true"/> when the directory is inside a Git working tree.</returns>
+    private static bool TryResolveRepositoryRoot(string root, out string repositoryRoot, out string? error) {
+        repositoryRoot = GitRepository.TryFindRoot(root) ?? string.Empty;
+
+        if(repositoryRoot.Length == 0) {
+            error = $"--repo requires a Git working tree: '{root}' is not inside one.";
             return false;
         }
 

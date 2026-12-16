@@ -17,6 +17,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Watch mode**: new `Jeninnet.FileQuery.Watching.FileQueryWatcher` re-runs a query when the
   filesystem changes and reports added/removed/modified matches (debounced, physical
   filesystems only). See `docs/guides/watch-queries.md`.
+- **Repository-aware queries**: new `FileQueryBuilder.FromRepository` roots a query at the
+  enclosing Git repository and loads its ignore files with global-excludes auto-detection
+  (`core.excludesFile` + XDG default); new `--repo` CLI flag. See
+  `docs/guides/repository-queries.md`.
 
 ## [2.0.0] - 2026-11-02
 

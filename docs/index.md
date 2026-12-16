@@ -83,6 +83,7 @@ Read [Engine architecture](architecture/engine-architecture.md) for the full des
 
 ### Guides
 - [Git ignore files](guides/gitignore-files.md)
+- [Repository queries](guides/repository-queries.md)
 - [Entry metadata and filters](guides/entry-metadata-and-filters.md)
 - [Directory results](guides/directory-results.md)
 - [Multiple roots](guides/multiple-roots.md)

@@ -5,6 +5,8 @@
 // Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
 // Licensed under the MIT License.
 //
+using Jeninnet.FileQuery.GitIgnore;
+
 namespace Jeninnet.FileQuery;
 
 /// <summary>
@@ -77,6 +79,34 @@ public sealed class FileQueryBuilder {
     /// <param name="rootPath">The absolute path of the root directory.</param>
     /// <returns>A builder instance used to configure the query.</returns>
     public static FileQueryBuilder From(string rootPath) => new(rootPath, FileSystem.Instance);
+
+    /// <summary>
+    /// Creates a new <see cref="FileQueryBuilder"/> rooted at the Git repository that contains
+    /// the specified directory, with ignore-file loading enabled and global-excludes
+    /// auto-detection turned on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The repository root is found by walking up to the enclosing <c>.git</c> directory or
+    /// worktree pointer — the same structural discovery the ignore-file loader uses. The
+    /// query then loads global excludes (including an auto-detected
+    /// <c>core.excludesFile</c>), <c>.git/info/exclude</c>, and root plus nested
+    /// <c>.gitignore</c> files with no further configuration.
+    /// </para>
+    /// </remarks>
+    /// <param name="startDirectory">A directory inside the Git working tree; the query is rooted at the repository root.</param>
+    /// <returns>A builder instance used to configure the query.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="startDirectory"/> is not inside a Git working tree.</exception>
+    public static FileQueryBuilder FromRepository(string startDirectory) {
+        var root = GitRepository.TryFindRoot(startDirectory);
+
+        if(root is null) {
+            throw new InvalidOperationException($"'{startDirectory}' is not inside a Git working tree.");
+        }
+
+        return new FileQueryBuilder(root, FileSystem.Instance)
+            .UseGitIgnoreFiles(new GitIgnoreOptions { AutoDetectGlobalExcludes = true });
+    }
 
     /// <summary>
     /// Adds one or more untyped patterns to the query.

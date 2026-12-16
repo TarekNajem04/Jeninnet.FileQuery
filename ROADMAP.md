@@ -182,9 +182,9 @@ simplifications, on the net10.0;net11.0 baseline.*
 - [x] **H-16 Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
   continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
   Physical filesystems only. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
-- [ ] **Repository-aware entry point** *(moved from v2.2 proposals into v2.1)*:
-  `FromRepository` finds the repo root and auto-loads excludes incl. `core.excludesFile`.
-  *(TASK-22-01)*
+- [x] **Repository-aware entry point** *(implemented in v2.1)*:
+  `FromRepository` finds the repo root and auto-loads excludes incl. `core.excludesFile`;
+  `--repo` CLI flag. See `docs/guides/repository-queries.md`. *(TASK-22-01)*
 - [ ] **Safe traversal preset** *(moved from v2.2 proposals into v2.1)*:
   `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
 - [ ] **Standard excludes preset** *(moved from v2.2 proposals into v2.1)*:

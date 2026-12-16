@@ -312,6 +312,42 @@ public sealed class QueryExecutionTests {
     }
 
     /// <summary>
+    /// Verifies that <c>--repo</c> roots the query at the enclosing repository and applies
+    /// its ignore files when started in a subdirectory.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldRootAtRepository_WhenRepoIsRequested() {
+        using var environment = CreateEnvironment();
+        Directory.CreateDirectory(Path.Combine(environment.Root, ".git"));
+        environment.CreateFile(".gitignore", "*.log\n");
+
+        var result = Run("--root", Path.Combine(environment.Root, "src"), "--repo");
+
+        result.ExitCode.Should().Be(0);
+        AssertPaths(
+            result.Output,
+            environment,
+            ".gitignore",
+            "a.txt",
+            "src/c.cs",
+            "src/nested/d.cs",
+            "bin/e.txt");
+    }
+
+    /// <summary>
+    /// Verifies that <c>--repo</c> outside a repository reports a usage error.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReturnUsageError_WhenRepoIsOutsideRepository() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("--root", environment.Root, "--repo");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
+        result.Error.Should().Contain("not inside");
+    }
+
+    /// <summary>
     /// Verifies that JSON output contains the documented metadata fields.
     /// </summary>
     [TestMethod]

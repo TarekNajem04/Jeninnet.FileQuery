@@ -48,12 +48,10 @@ internal static class GitIgnoreFileLoader {
 
         var patterns = new List<string>();
 
-        if(!string.IsNullOrWhiteSpace(options.GlobalExcludesFile)) {
-            var globalPath = ResolvePath(options.GlobalExcludesFile, queryRoot, fileSystem);
+        var globalPath = ResolveGlobalExcludesPath(options, fileSystem, queryRoot);
 
-            if(globalPath is not null) {
-                AddFile(globalPath, baseRelativePath: string.Empty, fileSystem, patterns);
-            }
+        if(globalPath is not null) {
+            AddFile(globalPath, baseRelativePath: string.Empty, fileSystem, patterns);
         }
 
         if(options.IncludeInfoExclude) {
@@ -71,6 +69,32 @@ internal static class GitIgnoreFileLoader {
         }
 
         return patterns;
+    }
+
+    /// <summary>
+    /// Resolves the effective global excludes file: an explicit path always wins, otherwise
+    /// auto-detection applies when enabled.
+    /// </summary>
+    /// <param name="options">The ignore-file loading settings.</param>
+    /// <param name="fileSystem">The filesystem abstraction.</param>
+    /// <param name="queryRoot">The absolute query root.</param>
+    /// <returns>The absolute global excludes path, or <see langword="null"/> when none applies.</returns>
+    private static string? ResolveGlobalExcludesPath(GitIgnoreOptions options, IFileSystem fileSystem, string queryRoot) {
+        if(!string.IsNullOrWhiteSpace(options.GlobalExcludesFile)) {
+            return ResolvePath(options.GlobalExcludesFile, queryRoot, fileSystem);
+        }
+
+        if(!options.AutoDetectGlobalExcludes) {
+            return null;
+        }
+
+        var repository = GitRepositoryDiscovery.FindRepository(fileSystem, queryRoot);
+
+        if(repository is null) {
+            return null;
+        }
+
+        return GitRepositoryDiscovery.DetectGlobalExcludesFile(fileSystem, repository.Value.GitDirectory);
     }
 
     /// <summary>
@@ -194,7 +218,7 @@ internal static class GitIgnoreFileLoader {
     /// <param name="queryRoot">The absolute query root.</param>
     /// <param name="patterns">The target pattern list.</param>
     private static void AddRepositoryExcludes(IFileSystem fileSystem, string queryRoot, List<string> patterns) {
-        var repository = FindRepository(fileSystem, queryRoot);
+        var repository = GitRepositoryDiscovery.FindRepository(fileSystem, queryRoot);
 
         if(repository is null) {
             return;
@@ -218,88 +242,6 @@ internal static class GitIgnoreFileLoader {
         }
 
         AddRepositoryFile(excludeFile, relativeRoot, fileSystem, patterns);
-    }
-
-    /// <summary>
-    /// Finds the Git working tree that contains the query root.
-    /// </summary>
-    /// <param name="fileSystem">The filesystem abstraction.</param>
-    /// <param name="queryRoot">The absolute query root.</param>
-    /// <returns>The working directory and Git directory, or <see langword="null"/> when not in a repository.</returns>
-    private static (string WorkingDirectory, string GitDirectory)? FindRepository(IFileSystem fileSystem, string queryRoot) {
-        var current = queryRoot;
-
-        while(!string.IsNullOrEmpty(current)) {
-            var gitPath = Path.Combine(current, GIT_DIRECTORY);
-
-            if(fileSystem.DirectoryExists(gitPath)) {
-                return (current, gitPath);
-            }
-
-            if(fileSystem.FileExists(gitPath)) {
-                var gitDirectory = ReadWorktreeGitDirectory(gameFile: gitPath, workingDirectory: current, fileSystem);
-
-                if(gitDirectory is not null) {
-                    return (current, gitDirectory);
-                }
-            }
-
-            var parent = Path.GetDirectoryName(current);
-
-            if(string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) {
-                break;
-            }
-
-            current = parent;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Resolves the <c>gitdir:</c> pointer used by Git worktrees.
-    /// </summary>
-    /// <param name="gameFile">The path of the <c>.git</c> file.</param>
-    /// <param name="workingDirectory">The directory containing the <c>.git</c> file.</param>
-    /// <param name="fileSystem">The filesystem abstraction.</param>
-    /// <returns>The absolute Git directory, or <see langword="null"/> when the pointer is missing.</returns>
-    private static string? ReadWorktreeGitDirectory(string gameFile, string workingDirectory, IFileSystem fileSystem) {
-        string[] lines;
-
-        try {
-            lines = fileSystem.ReadAllLines(gameFile);
-        }
-        catch(IOException) {
-            return null;
-        }
-        catch(UnauthorizedAccessException) {
-            return null;
-        }
-
-        if(lines.Length == 0) {
-            return null;
-        }
-
-        const string prefix = "gitdir:";
-
-        if(!lines[0].StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
-            return null;
-        }
-
-        var target = lines[0][prefix.Length..].Trim();
-
-        if(target.Length == 0) {
-            return null;
-        }
-
-        try {
-            return Path.IsPathRooted(target)
-                ? target
-                : fileSystem.GetFullPath(target, workingDirectory);
-        }
-        catch(ArgumentException) {
-            return null;
-        }
     }
 
     /// <summary>

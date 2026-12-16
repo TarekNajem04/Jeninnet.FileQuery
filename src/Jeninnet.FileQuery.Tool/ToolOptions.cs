@@ -31,6 +31,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     private const string OPTION_NAME_EXPLAIN = "--explain";
     private const string OPTION_NAME_IGNORE_FILES = "--ignore-files";
     private const string OPTION_NAME_GLOBAL_IGNORE = "--global-ignore";
+    private const string OPTION_NAME_REPO = "--repo";
     private const string OPTION_NAME_JSON = "--json";
 
     /// <summary>
@@ -112,6 +113,12 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
     /// Gets the option that supplies an additional global Git ignore file.
     /// </summary>
     public Option<string?> GlobalIgnore { get; }
+
+    /// <summary>
+    /// Gets the option that roots the query at the enclosing Git repository and loads its
+    /// ignore files with global-excludes auto-detection.
+    /// </summary>
+    public Option<bool> Repo { get; }
 
     /// <summary>
     /// Gets the option that writes newline-delimited JSON objects with entry metadata.
@@ -212,6 +219,11 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Arity = ArgumentArity.ExactlyOne
         };
 
+        Repo = new Option<bool>(OPTION_NAME_REPO) {
+            Description = "Root the query at the enclosing Git repository and load its ignore files with global-excludes auto-detection.",
+            Arity = ArgumentArity.Zero
+        };
+
         JsonOutput = new Option<bool>(OPTION_NAME_JSON) {
             Description = "Write one JSON object per line with path and metadata; combine with --explain for outcomes and reasons.",
             Arity = ArgumentArity.Zero
@@ -240,6 +252,7 @@ internal sealed class ToolOptions : CommandLinePatternOptions {
             Explain,
             IgnoreFiles,
             GlobalIgnore,
+            Repo,
             JsonOutput,
         ];
 }
