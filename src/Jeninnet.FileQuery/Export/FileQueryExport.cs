@@ -1,0 +1,343 @@
+﻿//
+// Copyright (c) Jeninnet.
+// Part of the Jeninnet Platform.
+// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Licensed under the MIT License.
+//
+using System.Buffers;
+
+namespace Jeninnet.FileQuery.Export;
+
+/// <summary>
+/// Copies matched files to a destination directory, recreating the relative tree.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This is the second half of packaging, backup, and publish workflows: run a query, then
+/// materialize its results. The export is copy-only — move and delete are deliberately out
+/// of scope for a query engine.
+/// </para>
+/// <para>
+/// <strong>Physical filesystems only.</strong> Unlike traversal, which is decoupled through
+/// <c>IFileSystem</c>, the export writes through <c>System.IO</c> directly (like watch mode).
+/// Queries built against virtual file systems cannot be exported.
+/// </para>
+/// <para>
+/// Each file is streamed to a temporary sibling first and then moved into place, so a
+/// cancelled or failed copy never leaves a truncated file behind. Files already copied
+/// before a cancellation stay in place; only the in-flight file is removed.
+/// </para>
+/// </remarks>
+public static class FileQueryExport {
+    private const int COPY_BUFFER_SIZE = 81920;
+
+    /// <summary>
+    /// Copies absolute result paths below a source root into the destination directory.
+    /// </summary>
+    /// <param name="absolutePaths">The absolute matched paths to copy.</param>
+    /// <param name="sourceRoot">The absolute root the paths are relative to.</param>
+    /// <param name="destination">The absolute destination directory (created when missing).</param>
+    /// <param name="options">The copy options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The copy counts.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when a path escapes the source root or a destination entry conflicts.</exception>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    public static FileQueryCopyResult CopyTo(
+        IEnumerable<string> absolutePaths,
+        string sourceRoot,
+        string destination,
+        FileQueryCopyOptions? options = null,
+        IProgress<FileQueryCopyProgress>? progress = null,
+        CancellationToken cancellationToken = default
+    ) {
+        ArgumentNullException.ThrowIfNull(absolutePaths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        var plan = PlanCopies(absolutePaths, sourceRoot);
+
+        return RunPlan(plan, destination, options ?? new FileQueryCopyOptions(), progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Copies result entries into the destination directory, scoping each entry by its
+    /// <c>RootPath</c> so multi-root batches land below the right subtree.
+    /// </summary>
+    /// <param name="entries">The matched entries to copy.</param>
+    /// <param name="destination">The absolute destination directory (created when missing).</param>
+    /// <param name="options">The copy options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The copy counts.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when an entry has no root or a path escapes it.</exception>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    public static FileQueryCopyResult CopyTo(
+        IEnumerable<FileQueryEntry> entries,
+        string destination,
+        FileQueryCopyOptions? options = null,
+        IProgress<FileQueryCopyProgress>? progress = null,
+        CancellationToken cancellationToken = default
+    ) {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+
+        var plan = PlanEntryCopies(entries);
+
+        return RunPlan(plan, destination, options ?? new FileQueryCopyOptions(), progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Resolves absolute paths against the source root into copy operations.
+    /// </summary>
+    /// <param name="absolutePaths">The absolute matched paths.</param>
+    /// <param name="sourceRoot">The absolute root the paths are relative to.</param>
+    /// <returns>The planned copy operations in input order.</returns>
+    /// <exception cref="ArgumentException">Thrown when a path is empty or escapes the source root.</exception>
+    private static List<CopyOperation> PlanCopies(IEnumerable<string> absolutePaths, string sourceRoot) {
+        var plan = new List<CopyOperation>();
+
+        foreach(var absolute in absolutePaths) {
+            ArgumentException.ThrowIfNullOrWhiteSpace(absolute);
+            plan.Add(new CopyOperation(absolute, Relativize(sourceRoot, absolute), Directory.Exists(absolute)));
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// Resolves entries against their own roots into copy operations.
+    /// </summary>
+    /// <param name="entries">The matched entries.</param>
+    /// <returns>The planned copy operations in input order.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an entry is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when an entry has no root or a path escapes it.</exception>
+    private static List<CopyOperation> PlanEntryCopies(IEnumerable<FileQueryEntry> entries) {
+        var plan = new List<CopyOperation>();
+
+        foreach(var entry in entries) {
+            ArgumentNullException.ThrowIfNull(entry);
+            ArgumentException.ThrowIfNullOrWhiteSpace(entry.RootPath);
+            plan.Add(new CopyOperation(entry.FullPath, Relativize(entry.RootPath, entry.FullPath), entry.IsDirectory));
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// Computes the source-relative path and rejects paths that escape the source root.
+    /// </summary>
+    /// <param name="sourceRoot">The absolute source root.</param>
+    /// <param name="absolutePath">The absolute path to relativize.</param>
+    /// <returns>The forward-slash relative path.</returns>
+    /// <exception cref="ArgumentException">Thrown when the path escapes the source root.</exception>
+    private static string Relativize(string sourceRoot, string absolutePath) {
+        var relative = Path.GetRelativePath(sourceRoot, absolutePath).Replace('\\', '/');
+
+        if(Path.IsPathRooted(relative)
+            || string.Equals(relative, "..", StringComparison.Ordinal)
+            || relative.StartsWith("../", StringComparison.Ordinal)) {
+            throw new ArgumentException($"The path '{absolutePath}' escapes the source root '{sourceRoot}'.");
+        }
+
+        return relative;
+    }
+
+    /// <summary>
+    /// Executes a copy plan against the destination directory.
+    /// </summary>
+    /// <param name="plan">The planned copy operations.</param>
+    /// <param name="destination">The absolute destination directory.</param>
+    /// <param name="options">The copy options.</param>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The copy counts.</returns>
+    /// <exception cref="IOException">Thrown when a copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    private static FileQueryCopyResult RunPlan(
+        List<CopyOperation> plan,
+        string destination,
+        FileQueryCopyOptions options,
+        IProgress<FileQueryCopyProgress>? progress,
+        CancellationToken cancellationToken
+    ) {
+        if(!options.DryRun) {
+            Directory.CreateDirectory(destination);
+        }
+
+        long files = 0;
+        long bytes = 0;
+        long directories = 0;
+
+        foreach(var operation in plan) {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var target = Path.Combine(destination, operation.RelativePath);
+
+            if(operation.IsDirectory) {
+                if(HandleExistingDirectory(target, options.Policy)) {
+                    directories++;
+                    Report(progress, files, bytes, directories, operation.RelativePath);
+                }
+
+                continue;
+            }
+
+            var outcome = CopyFile(operation.Source, target, options, cancellationToken);
+
+            if(outcome is not null) {
+                files++;
+                bytes += outcome.Value;
+                Report(progress, files, bytes, directories, operation.RelativePath);
+            }
+        }
+
+        return new FileQueryCopyResult(files, bytes, directories, options.DryRun);
+    }
+
+    /// <summary>
+    /// Ensures a destination directory exists according to the overwrite policy.
+    /// </summary>
+    /// <param name="target">The destination directory path.</param>
+    /// <param name="policy">The overwrite policy.</param>
+    /// <returns><see langword="true"/> when the directory was created or already existed.</returns>
+    /// <exception cref="IOException">Thrown when a file blocks the directory or the policy forbids overwriting.</exception>
+    private static bool HandleExistingDirectory(string target, FileQueryCopyPolicy policy) {
+        if(File.Exists(target)) {
+            throw new IOException($"Cannot create directory '{target}': a file already exists at that path.");
+        }
+
+        if(Directory.Exists(target)) {
+            return policy switch {
+                FileQueryCopyPolicy.FailIfExists => throw new IOException($"The destination directory already exists: '{target}'."),
+                FileQueryCopyPolicy.Skip => false,
+                _ => true
+            };
+        }
+
+        Directory.CreateDirectory(target);
+        return true;
+    }
+
+    /// <summary>
+    /// Copies one file through a temporary sibling so failures never leave a truncated file.
+    /// </summary>
+    /// <param name="source">The absolute source file.</param>
+    /// <param name="target">The absolute destination file.</param>
+    /// <param name="options">The copy options.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The bytes written, or <see langword="null"/> when the file was skipped.</returns>
+    /// <exception cref="IOException">Thrown when the copy fails or the policy forbids overwriting.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
+    private static long? CopyFile(string source, string target, FileQueryCopyOptions options, CancellationToken cancellationToken) {
+        if(File.Exists(target) || Directory.Exists(target)) {
+            if(options.Policy is FileQueryCopyPolicy.FailIfExists) {
+                throw new IOException($"The destination file already exists: '{target}'.");
+            }
+
+            if(options.Policy is FileQueryCopyPolicy.Skip) {
+                return null;
+            }
+
+            if(Directory.Exists(target)) {
+                throw new IOException($"Cannot overwrite directory '{target}' with a file.");
+            }
+        }
+
+        if(options.DryRun) {
+            using var probe = File.OpenRead(source);
+            return probe.Length;
+        }
+
+        var parent = Path.GetDirectoryName(target);
+
+        if(!string.IsNullOrEmpty(parent)) {
+            Directory.CreateDirectory(parent);
+        }
+
+        // A random sibling name avoids clashing with concurrent exports of the same tree.
+        var staging = $"{target}.filequery-{Guid.NewGuid:N}.tmp";
+
+        try {
+            var written = StreamCopy(source, staging, cancellationToken);
+            File.Move(staging, target, overwrite: true);
+            return written;
+        }
+        catch {
+            TryDelete(staging);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Streams a file with a pooled buffer, counting bytes and honoring cancellation.
+    /// </summary>
+    /// <param name="source">The absolute source file.</param>
+    /// <param name="staging">The absolute staging file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The bytes written.</returns>
+    private static long StreamCopy(string source, string staging, CancellationToken cancellationToken) {
+        var buffer = ArrayPool<byte>.Shared.Rent(COPY_BUFFER_SIZE);
+
+        try {
+            using var input = File.OpenRead(source);
+            using var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None);
+            long written = 0;
+            int read;
+
+            while((read = input.Read(buffer, 0, buffer.Length)) > 0) {
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, read);
+                written += read;
+            }
+
+            return written;
+        }
+        finally {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a staging file without masking the original failure.
+    /// </summary>
+    /// <param name="path">The staging file path.</param>
+    private static void TryDelete(string path) {
+        try {
+            File.Delete(path);
+        }
+        catch(IOException) {
+            // Best effort: the original copy failure matters, not this cleanup.
+        }
+        catch(UnauthorizedAccessException) {
+            // Best effort: the original copy failure matters, not this cleanup.
+        }
+    }
+
+    /// <summary>
+    /// Reports progress when a sink is attached.
+    /// </summary>
+    /// <param name="progress">The optional progress sink.</param>
+    /// <param name="files">The files copied so far.</param>
+    /// <param name="bytes">The bytes copied so far.</param>
+    /// <param name="directories">The directories created so far.</param>
+    /// <param name="current">The current relative path.</param>
+    private static void Report(
+        IProgress<FileQueryCopyProgress>? progress,
+        long files,
+        long bytes,
+        long directories,
+        string current
+    ) => progress?.Report(new FileQueryCopyProgress(files, bytes, directories, current));
+
+    /// <summary>
+    /// A single validated source-to-relative-path copy step.
+    /// </summary>
+    /// <param name="Source">The absolute source path.</param>
+    /// <param name="RelativePath">The destination-relative path.</param>
+    /// <param name="IsDirectory">Whether the source is a directory.</param>
+    private sealed record CopyOperation(string Source, string RelativePath, bool IsDirectory);
+}

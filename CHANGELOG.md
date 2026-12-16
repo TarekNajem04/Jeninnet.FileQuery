@@ -32,6 +32,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Standard excludes preset**: new `FileQueryBuilder.WithStandardExcludes()` excludes the
   curated junk-directory set with the lowest precedence; new `--standard-excludes` CLI flag
   (implies ignore-file loading). See `docs/guides/gitignore-files.md`.
+- **Result materialization**: new `FileQueryExport.CopyTo` recreates the matched relative
+  tree (files + yielded directories, byte-identical) with explicit overwrite policy
+  (`FailIfExists` default), dry-run counts, progress, and cancellation without partial files;
+  multi-root batches scope by `RootPath`. Copy-only: move/delete stay out of scope. See
+  `docs/guides/exporting-results.md`.
 
 ## [2.0.0] - 2026-11-02
 

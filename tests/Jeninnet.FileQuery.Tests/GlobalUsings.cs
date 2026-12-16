@@ -22,6 +22,7 @@ global using Jeninnet.FileQuery.Composition;
 global using Jeninnet.FileQuery.DependencyInjection.Extensions;
 global using Jeninnet.FileQuery.Engine;
 global using Jeninnet.FileQuery.Enums;
+global using Jeninnet.FileQuery.Export;
 global using Jeninnet.FileQuery.Extensions;
 global using Jeninnet.FileQuery.Internal;
 global using Jeninnet.FileQuery.IO;

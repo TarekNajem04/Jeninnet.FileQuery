@@ -191,8 +191,9 @@ simplifications, on the net10.0;net11.0 baseline.*
   opt-in low-precedence junk-dir set. *(TASK-22-03)*
 - [x] **`filequery doctor`** *(implemented in v2.1)*: sectioned diagnosis
   for "why excluded / why zero results" (exit 0/2/3). See `docs/guides/doctor.md`. *(TASK-22-04)*
-- [ ] **Result materialization** *(moved from v2.2 proposals into v2.1)*: safe copy-only
-  `CopyTo` tree export with dry-run and progress. *(TASK-22-05)*
+- [x] **Result materialization** *(implemented in v2.1)*: safe copy-only `CopyTo` tree
+  export with explicit overwrite policy, dry-run counts, progress, and cancellation without
+  partial files; batches scope by `RootPath`. See `docs/guides/exporting-results.md`. *(TASK-22-05)*
 - [ ] **Reusable query profiles** *(moved from v2.2 proposals into v2.1)*: versionable
   `--config` JSON profiles with CLI-overrides-file precedence. *(TASK-22-06)*
 
