@@ -189,6 +189,22 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Verifies that doctor reports every invalid pattern in one pass.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReportEveryInvalidPattern_WhenSeveralAreMalformed() {
+        using var environment = CreateEnvironment();
+
+        var result = Run("doctor", "--root", environment.Root, "--gitignore", "[a-", "--glob", "a\\");
+
+        result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
+        result.Output.Should().Contain("reason: invalid-pattern");
+        result.Output.Should().Contain("[a-");
+        result.Output.Should().Contain("a\\");
+        result.Output.Should().Contain("2 patterns are invalid");
+    }
+
+    /// <summary>
     /// Verifies that doctor reports ancestor ignore files for a subdirectory query.
     /// </summary>
     [TestMethod]

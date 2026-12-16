@@ -139,6 +139,54 @@ internal sealed class PatternPipeline {
         return new CompiledPatternSet(compiled);
     }
 
+    /// <summary>
+    /// Validates every pattern in <paramref name="set"/> through the full pipeline without
+    /// executing a query, collecting one <see cref="PatternException"/> per failure instead
+    /// of stopping at the first.
+    /// </summary>
+    /// <remarks>
+    /// Brace expansion is applied exactly as in <see cref="Compile(ClassifiedPatternSet)"/>;
+    /// an expansion that fails contributes its own error. Execution semantics are unchanged:
+    /// compiling the set still throws on the first invalid pattern.
+    /// </remarks>
+    /// <param name="set">The classified pattern set to validate.</param>
+    /// <returns>Every validation failure, in input order; empty when all patterns are valid.</returns>
+    public IReadOnlyList<PatternException> ValidateAll(ClassifiedPatternSet set) {
+        ArgumentNullException.ThrowIfNull(set);
+
+        var errors = new List<PatternException>();
+
+        foreach(var pattern in set.Patterns) {
+            try {
+                if(pattern.Type is PatternKind.Regex) {
+                    Compile(pattern);
+                    continue;
+                }
+
+                var expansions = BraceExpander.Expand(pattern.Text);
+
+                if(expansions.Count == 1 && string.Equals(expansions[0], pattern.Text, StringComparison.Ordinal)) {
+                    Compile(pattern);
+                    continue;
+                }
+
+                foreach(var expansion in expansions) {
+                    try {
+                        Compile(new ClassifiedPattern(expansion, pattern.Type, pattern.SourceIndex));
+                    }
+                    catch(PatternException exception) {
+                        errors.Add(exception);
+                    }
+                }
+            }
+            catch(PatternException exception) {
+                errors.Add(exception);
+            }
+        }
+
+        return errors;
+    }
+
     // ------------------------------------------------------------------
     // Default pipeline wiring
     // ------------------------------------------------------------------

@@ -287,4 +287,19 @@ public sealed class PatternInspectorTests {
         FluentActions.Invoking(() => PatternInspector.Validate(null!)).Should().Throw<ArgumentNullException>();
         FluentActions.Invoking(() => PatternInspector.Inspect(null!)).Should().Throw<ArgumentNullException>();
     }
+
+    /// <summary>
+    /// Verifies aggregated validation aligns results index-for-index with the input.
+    /// </summary>
+    [TestMethod]
+    public void ValidateAll_ShouldAlignResultsWithInput() {
+        var results = PatternInspector.ValidateAll(["*.cs", "[a-", "a\\"]);
+
+        results.Should().HaveCount(3);
+        results[0].IsValid.Should().BeTrue();
+        results[1].IsValid.Should().BeFalse();
+        results[1].Position.HasValue.Should().BeTrue();
+        results[2].IsValid.Should().BeFalse();
+        results[2].Position.HasValue.Should().BeTrue();
+    }
 }

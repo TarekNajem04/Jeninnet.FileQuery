@@ -213,7 +213,8 @@ staged for a future major.*
 - [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
 - [ ] **Validator exception contract** (major).
 - [x] **Safety budgets** — opt-in entries/bytes/duration caps with loud failure.
-- [ ] **Aggregated validation errors**, **CI/test hardening**.
+- [x] **Aggregated validation errors** — every invalid pattern reported in one pass.
+- [ ] **CI/test hardening**.
 - [ ] **`CopyTo` polish** — timestamp preservation + async overloads.
 
 ---

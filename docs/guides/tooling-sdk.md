@@ -77,6 +77,7 @@ source-compatible.
 |---|---|
 | `PatternInspector.Classify(string)` | Returns `PatternKind.GitIgnore`, `Glob`, `Regex`, or `Unknown` for malformed input. |
 | `PatternInspector.Validate(string)` | Returns `PatternValidation` with `IsValid`, the structural `Error` message, and `Position`/`Segment` when known. |
+| `PatternInspector.ValidateAll(IEnumerable<string>)` | Validates every pattern in one pass; results align index-for-index with the input. |
 | `PatternInspector.Inspect(string)` | Full inspection using the automatically classified dialect. |
 | `PatternInspector.Inspect(string, PatternKind)` | Full inspection using a forced dialect (`Unknown` is rejected). |
 | `SarifExporter.ToJson(IEnumerable<PatternDiagnostic>)` | SARIF 2.1.0 projection for code scanning. |

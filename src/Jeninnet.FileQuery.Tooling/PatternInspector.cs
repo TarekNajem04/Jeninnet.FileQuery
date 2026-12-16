@@ -60,6 +60,29 @@ public static class PatternInspector {
     }
 
     /// <summary>
+    /// Validates several raw patterns structurally, preserving input order.
+    /// </summary>
+    /// <remarks>
+    /// Each entry is validated independently with <see cref="Validate(string)"/>; the result
+    /// list aligns index-for-index with <paramref name="patterns"/>, so callers can map
+    /// failures back to their sources (for example MSBuild items) in one pass.
+    /// </remarks>
+    /// <param name="patterns">The pattern texts to validate.</param>
+    /// <returns>One validation result per input pattern, in input order.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> is <see langword="null"/>.</exception>
+    public static IReadOnlyList<PatternValidation> ValidateAll(IEnumerable<string> patterns) {
+        ArgumentNullException.ThrowIfNull(patterns);
+
+        var results = new List<PatternValidation>();
+
+        foreach(var pattern in patterns) {
+            results.Add(Validate(pattern));
+        }
+
+        return results;
+    }
+
+    /// <summary>
     /// Inspects a pattern using its automatically classified dialect.
     /// </summary>
     /// <param name="pattern">The pattern text.</param>

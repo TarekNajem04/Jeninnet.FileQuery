@@ -90,6 +90,23 @@ public sealed class ValidateFileQueryPatternsTaskTests {
     }
 
     /// <summary>
+    /// Multiple invalid patterns each produce a JNQ2001 error in one build.
+    /// </summary>
+    [TestMethod]
+    public void Execute_MultipleInvalidPatterns_ReportsEveryError() {
+        var engine = new MockBuildEngine();
+        var task = new ValidateFileQueryPatternsTask {
+            BuildEngine = engine,
+            Patterns = [new TaskItem("src/[abc"), new TaskItem("a\\")]
+        };
+
+        task.Execute().Should().BeFalse();
+        engine.Errors.Should().HaveCount(2);
+        engine.Errors[0].Code.Should().Be("JNQ2001");
+        engine.Errors[1].Code.Should().Be("JNQ2001");
+    }
+
+    /// <summary>
     /// A project supplied property is split into items and validated by the target.
     /// </summary>
     [TestMethod]

@@ -29,8 +29,8 @@ reason: none
 - **ignore-files** — each source with its approximate rule-line count, so you can see at a
   glance which file does the excluding. A nested count covers files below the root only.
 - **patterns** — every effective pattern is compiled through the same compiler the engine
-  uses. An invalid pattern is reported with its position and segment, never as a bare
-  "no results".
+  uses. Each invalid pattern is reported with its position and segment (all of them, in one
+  pass), never as a bare "no results".
 - **policy** — the resolved case sensitivity, symlink policy, depth, dialect, and recursion,
   so platform defaults are visible instead of assumed.
 - **probe** — a bounded query (`Take(1)` semantics) proving the configuration finds files.

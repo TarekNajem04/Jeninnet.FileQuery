@@ -279,6 +279,8 @@ internal static class DoctorCommand {
     /// <returns><see langword="true"/> when every pattern compiles; otherwise <see langword="false"/>.</returns>
     private static bool TryValidatePatterns(QueryRequest query, Reporter report, out string reason) {
         var index = 0;
+        var failures = 0;
+        string? firstFailure = null;
 
         foreach(var (kind, patterns) in query.TypedPatterns) {
             foreach(var pattern in patterns) {
@@ -298,11 +300,16 @@ internal static class DoctorCommand {
                     var position = exception.Position?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown";
                     var segment = exception.Segment?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown";
                     report.Line($"patterns: invalid pattern #{index} '{pattern}': {exception.Message} (position {position}, segment {segment})");
-                    report.Line("hint: fix the marked position or quote the pattern so the shell passes it literally");
-                    reason = $"Pattern #{index} is invalid at position {position}.";
-                    return false;
+                    failures++;
+                    firstFailure ??= $"Pattern #{index} is invalid at position {position}.";
                 }
             }
+        }
+
+        if(failures > 0) {
+            report.Line("hint: fix the marked positions or quote the patterns so the shell passes them literally");
+            reason = failures == 1 ? firstFailure! : $"{failures} patterns are invalid (first at {firstFailure}).";
+            return false;
         }
 
         report.Line(index == 0 ? "patterns: default (match all)" : $"patterns: {index} valid");
