@@ -210,7 +210,7 @@ before broadening scope further. Task files live in `private/Tasks/v2.1-hardenin
 - [x] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path. *(TASK-PH-03/04)*
 - [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
 - [x] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options. *(TASK-PH-06)*
-- [ ] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
+- [x] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
 - [ ] **Dead scaffolding removal**, **validator exception contract** (major). *(TASK-PH-08/09)*
 - [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**. *(TASK-PH-10/11/12)*
 - [ ] **`CopyTo` polish** — timestamp preservation + async overloads. *(TASK-PH-13)*

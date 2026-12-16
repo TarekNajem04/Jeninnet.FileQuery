@@ -176,6 +176,21 @@ public sealed class DoctorCommandTests {
     }
 
     /// <summary>
+    /// Verifies that doctor reports ancestor ignore files for a subdirectory query.
+    /// </summary>
+    [TestMethod]
+    public void Run_ShouldReportAncestorIgnoreFiles_WhenQueryingSubdirectory() {
+        using var environment = CreateEnvironment();
+        Directory.CreateDirectory(Path.Combine(environment.Root, ".git"));
+        environment.CreateFile(".gitignore", "*.log\n");
+
+        var result = Run("doctor", "--root", Path.Combine(environment.Root, "sub"), "--ignore-files");
+
+        result.ExitCode.Should().Be(0);
+        result.Output.Should().Contain("ancestor .gitignore files: 1 files");
+    }
+
+    /// <summary>
     /// Creates the file tree used by the doctor tests.
     /// </summary>
     /// <returns>The initialized test environment.</returns>

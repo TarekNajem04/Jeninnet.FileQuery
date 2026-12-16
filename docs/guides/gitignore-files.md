@@ -4,6 +4,8 @@
 
 - the root `.gitignore`;
 - nested `.gitignore` files (parent before child);
+- ancestor `.gitignore` files between the repository root and the query root, when the
+  query root is inside a Git working tree (rebased onto the query root, wildcards included);
 - `.git/info/exclude` when the query root is inside a Git working tree;
 - an optional global excludes file.
 
@@ -50,7 +52,8 @@ Precedence follows Git's last-match-wins model:
 
 1. global excludes;
 2. `.git/info/exclude`;
-3. root `.gitignore`;
+3. ancestor `.gitignore` files (repository root toward the query root), then the root
+   `.gitignore`;
 4. nested `.gitignore` files, parents before children;
 5. the query's own explicit patterns.
 
@@ -117,9 +120,10 @@ composes with `--ignore-files`, `--global-ignore`, and `--repo`.
 
 - Ignore files are read when the query plan is built; changes made during enumeration are not
   observed.
-- A query rooted inside a repository loads `.git/info/exclude` only where repository-relative
-  rules can be rebased onto the query root. Rules outside the root are dropped; unanchored rules
-  still apply below it.
+- A query rooted inside a repository rebases `.git/info/exclude` and ancestor `.gitignore`
+  rules segment by segment: literal segments must align, single-segment wildcards consume
+  one prefix segment when they match it, and `**` absorbs the remaining prefix. Rules that
+  cannot affect the query root are dropped; unanchored rules still apply below it.
 - The engine's negation traversal is intentionally more permissive than Git for in-memory
   patterns such as `**` combined with `!file.txt`. File ingestion avoids reading nested ignore
   files inside an ignored directory, but the general matching semantics remain the engine's

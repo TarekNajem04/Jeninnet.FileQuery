@@ -146,10 +146,45 @@ internal static class DoctorCommand {
 
         if(repositoryRoot is not null) {
             report.Line($"  info/exclude: {DescribeRuleFile(Path.Combine(repositoryRoot, ".git", "info", "exclude"))}");
+
+            var ancestors = CountAncestorIgnoreFiles(query.Root, repositoryRoot);
+
+            if(ancestors > 0) {
+                report.Line($"  ancestor .gitignore files: {ancestors} files");
+            }
         }
 
         report.Line($"  nested .gitignore files: {DescribeNested(query.Root)}");
         report.Line($"  global: {DescribeGlobal(query)}");
+    }
+
+    /// <summary>
+    /// Counts <c>.gitignore</c> files in ancestor directories between the repository root
+    /// and the query root (exclusive), mirroring what the loader applies.
+    /// </summary>
+    /// <param name="queryRoot">The absolute query root.</param>
+    /// <param name="repositoryRoot">The absolute repository root.</param>
+    /// <returns>The number of ancestor ignore files found.</returns>
+    private static int CountAncestorIgnoreFiles(string queryRoot, string repositoryRoot) {
+        var relative = Path.GetRelativePath(repositoryRoot, queryRoot).Replace('\\', '/');
+
+        if(relative is "." || Path.IsPathRooted(relative) || relative.StartsWith("../", StringComparison.Ordinal)) {
+            return 0;
+        }
+
+        var segments = relative.Split('/');
+        var current = repositoryRoot;
+        var count = 0;
+
+        for(var i = 0; i < segments.Length; i++) {
+            if(File.Exists(Path.Combine(current, ".gitignore"))) {
+                count++;
+            }
+
+            current = Path.Combine(current, segments[i]);
+        }
+
+        return count;
     }
 
     /// <summary>

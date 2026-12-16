@@ -23,7 +23,7 @@ public class GlobMatcherBenchmark {
     private ICompiledPatternSet _patterns = default!;
     private ICompiledPatternSet _hostilePatterns = default!;
     private readonly string _path = "src/core/filequeryengine.cs";
-    private readonly string _hostileNoMatch = new string('a', 200);
+    private readonly string _hostileNoMatch = new('a', 200);
     private readonly string _hostileMatch = new string('a', 200) + "b";
 
     /// <summary>

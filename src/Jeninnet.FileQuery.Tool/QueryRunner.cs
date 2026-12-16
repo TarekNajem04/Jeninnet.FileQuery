@@ -98,10 +98,10 @@ internal static class QueryRunner {
     /// <returns>The process exit code.</returns>
     private static int RunWatchWithConsoleCancel(QueryRequest request, TextWriter output) {
         using var cancellation = new CancellationTokenSource();
-        ConsoleCancelEventHandler handler = (_, args) => {
+        void handler(object? _, ConsoleCancelEventArgs args) {
             args.Cancel = true;
             cancellation.Cancel();
-        };
+        }
 
         Console.CancelKeyPress += handler;
 
