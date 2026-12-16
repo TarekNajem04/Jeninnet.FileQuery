@@ -21,6 +21,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   enclosing Git repository and loads its ignore files with global-excludes auto-detection
   (`core.excludesFile` + XDG default); new `--repo` CLI flag. See
   `docs/guides/repository-queries.md`.
+- **`filequery doctor`**: new `doctor` subcommand diagnoses "why excluded / why zero results"
+  with a sectioned report (root, ignore files, pattern positions, resolved policy, bounded
+  probe) and a machine-readable `reason:` + exit code (0 healthy, 3 found, 2 usage). See
+  `docs/guides/doctor.md`.
 
 ## [2.0.0] - 2026-11-02
 

@@ -189,8 +189,8 @@ simplifications, on the net10.0;net11.0 baseline.*
   `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
 - [ ] **Standard excludes preset** *(moved from v2.2 proposals into v2.1)*:
   opt-in low-precedence junk-dir set. *(TASK-22-03)*
-- [ ] **`filequery doctor`** *(moved from v2.2 proposals into v2.1)*: sectioned diagnosis
-  for "why excluded / why zero results". *(TASK-22-04)*
+- [x] **`filequery doctor`** *(implemented in v2.1)*: sectioned diagnosis
+  for "why excluded / why zero results" (exit 0/2/3). See `docs/guides/doctor.md`. *(TASK-22-04)*
 - [ ] **Result materialization** *(moved from v2.2 proposals into v2.1)*: safe copy-only
   `CopyTo` tree export with dry-run and progress. *(TASK-22-05)*
 - [ ] **Reusable query profiles** *(moved from v2.2 proposals into v2.1)*: versionable

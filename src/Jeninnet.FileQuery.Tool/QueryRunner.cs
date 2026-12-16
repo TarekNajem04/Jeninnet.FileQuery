@@ -79,6 +79,17 @@ internal static class QueryRunner {
     }
 
     /// <summary>
+    /// Creates the immutable engine query from the validated request, without diagnostics.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="includedPaths">The optional allow-list of root-relative paths.</param>
+    /// <returns>The query descriptor passed to the engine.</returns>
+    internal static FileQuery CreateQuery(
+        QueryRequest request,
+        IReadOnlyCollection<string>? includedPaths
+    ) => CreateQuery(request, includedPaths, diagnostics: null);
+
+    /// <summary>
     /// Creates the immutable engine query from the validated request.
     /// </summary>
     /// <param name="request">The validated query request.</param>
@@ -265,7 +276,7 @@ internal static class QueryRunner {
     /// </summary>
     /// <param name="request">The validated query request.</param>
     /// <returns>The allowed root-relative paths, or <see langword="null"/> when the query is not diff-aware.</returns>
-    private static IReadOnlyCollection<string>? ResolveIncludedPaths(QueryRequest request) {
+    internal static IReadOnlyCollection<string>? ResolveIncludedPaths(QueryRequest request) {
         if(request.ChangedSince is null && request.ChangedSinceDate is null) {
             return null;
         }

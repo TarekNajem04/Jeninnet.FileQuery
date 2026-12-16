@@ -18,7 +18,7 @@ Start with a five-minute query, then follow the path that matches your use case.
 | Understand files, sizes, and timestamps | [Entry metadata and filters](guides/entry-metadata-and-filters.md) |
 | Respect repository ignore files | [Git ignore files](guides/gitignore-files.md) |
 | Query an ASP.NET Core `IFileProvider` | [File provider adapter](guides/file-provider-adapter.md) |
-| Use the terminal tool | [Global tool](guides/global-tool.md) → [CLI usage](guides/cli-usage.md) |
+| Use the terminal tool | [Global tool](guides/global-tool.md) → [CLI usage](guides/cli-usage.md) → [Diagnosing queries](guides/doctor.md) |
 | Validate patterns in CI | [Roslyn analyzer](guides/roslyn-analyzers.md) → [MSBuild validation](guides/msbuild-validation.md) |
 | Understand an unexpected include/exclude | [Observability and diagnostics](guides/observability-and-diagnostics.md) |
 | Handle errors and cancellation | [Error handling and validation](guides/error-handling-and-validation.md) |
@@ -96,6 +96,7 @@ Read [Engine architecture](architecture/engine-architecture.md) for the full des
 - [Observability and diagnostics](guides/observability-and-diagnostics.md)
 - [Error handling and validation](guides/error-handling-and-validation.md)
 - [Global tool](guides/global-tool.md)
+- [Diagnosing queries with doctor](guides/doctor.md)
 - [CLI usage](guides/cli-usage.md)
 - [JSON output](guides/json-output.md)
 - [Roslyn analyzer](guides/roslyn-analyzers.md)

@@ -29,6 +29,11 @@ internal static class CliApplication {
     /// </summary>
     public const int EXIT_USAGE = 2;
 
+    /// <summary>
+    /// The exit code returned when the diagnosis finds a problem.
+    /// </summary>
+    public const int EXIT_DIAGNOSIS = 3;
+
     private const string DESCRIPTION =
         """
         Queries files with GitIgnore, Glob, or Regex patterns and writes the matches to standard output.
@@ -166,6 +171,7 @@ internal static class CliApplication {
 
         rootCommand.Add(options.PositionalPatterns);
         rootCommand.SetAction(parseResult => QueryCommand.Execute(parseResult, options));
+        rootCommand.Add(DoctorCommand.Create(new ToolOptions()));
 
         return rootCommand;
     }

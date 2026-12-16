@@ -1,0 +1,63 @@
+# Diagnosing Queries with doctor
+
+`dotnet-filequery doctor` answers "why is my file excluded?" and "why did I get zero
+results?" with one command. It inspects the root, the ignore files, the patterns, the
+resolved policy, and a bounded probe query, then prints a greppable report ending in
+`verdict:` and `reason:` lines.
+
+```powershell
+dotnet-filequery doctor --root ./src "**/*.cs"
+```
+
+## Reading the report
+
+```text
+root: C:\code\repo\src (exists, repository C:\code\repo)
+ignore-files: on
+  root .gitignore: 12 rule lines
+  nested .gitignore files: 3 files
+  info/exclude: missing
+  global: C:\shared\global-ignore (4 rule lines)
+patterns: 2 valid
+policy: case=insensitive, symlinks=ignore, depth=unlimited, dialect=hybrid, recurse=on
+probe: match (first: C:\code\repo\src\app.cs)
+verdict: healthy
+reason: none
+```
+
+- **root** — absolute path, whether it exists, and the enclosing repository (if any).
+- **ignore-files** — each source with its approximate rule-line count, so you can see at a
+  glance which file does the excluding. A nested count covers files below the root only.
+- **patterns** — every effective pattern is compiled through the same compiler the engine
+  uses. An invalid pattern is reported with its position and segment, never as a bare
+  "no results".
+- **policy** — the resolved case sensitivity, symlink policy, depth, dialect, and recursion,
+  so platform defaults are visible instead of assumed.
+- **probe** — a bounded query (`Take(1)` semantics) proving the configuration finds files.
+
+## Zero-match causes
+
+When the probe finds nothing, `doctor` narrows the cause by re-probing with fewer
+constraints and names the culprit:
+
+| reason | meaning | next step |
+|---|---|---|
+| `missing-root` | the root directory does not exist | verify `--root` |
+| `invalid-pattern` | a pattern fails to compile (position shown) | fix the marked position |
+| `zero-matches-patterns` | the tree has files, but the patterns match none | check patterns, or run with `--explain` |
+| `zero-matches-ignored` | ignore rules exclude everything | review the ignore-files section, or re-include with `!pattern` |
+| `zero-matches-baseline` | a `--changed-since` baseline selects nothing | verify the baseline, or drop it |
+| `root-empty` | the root contains no files at all | verify `--root` |
+| `probe-error` | the probe itself failed (IO, access, Git) | read the reported message |
+
+## Exit codes
+
+`0` healthy, `2` invalid command line (same usage contract as queries), `3` the diagnosis
+found a problem (the `reason:` line names it).
+
+## Boundaries
+
+- `doctor` respects `--ignore-files`, `--global-ignore`, `--repo`, `--dialect`, and typed
+  pattern options, so the diagnosis reflects the real query configuration.
+- The pattern check compiles each pattern exactly as the engine would; rule-line counts are
+  approximate display values (blank lines and comments excluded).
