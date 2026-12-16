@@ -25,15 +25,15 @@ To be the fastest, most predictable, and most flexible file discovery engine for
 
 *Goal: Provide deep insights into the enumeration and matching process.*
 
-- [x] **Progress Reporting**: Support `IProgress<T>` in `EnumerateFilesAsync` for real-time scan statistics. *(sync progress added by H-11)*
+- [x] **Progress Reporting**: Support `IProgress<T>` in `EnumerateFilesAsync` for real-time scan statistics. *(sync progress added in v2.0.0)*
 - [x] **Match Diagnostics**: Introduce an optional audit mode to explain why a file was included or excluded.
-- [x] **Deep Cancellation**: Ensure `CancellationToken` propagation is verified across all hot paths. *(sync and async; sync overloads added by H-11)*
+- [x] **Deep Cancellation**: Ensure `CancellationToken` propagation is verified across all hot paths. *(sync and async; sync overloads added in v2.0.0)*
 - [x] **Enhanced Error Recovery**: Provide configurable strategies for handling IO errors (`Skip`, `Retry`, `Abort`).
 - [x] **Pattern Validation Framework**: Implement early detection and reporting for malformed patterns.
 - [x] **Improved Path Validation**: Enhance `FileQueryValidator` for eager path structure validation.
-- [x] **OpenTelemetry Integration**: Export metrics and spans for structured observability. *(not implemented in v1.x; delivered for v2.0.0 by H-02)*
-- [x] **AOT Compilation Validation Pipeline**: Establish strict Native AOT compatibility checks in CI to ensure zero-reflection guarantees remain unbroken. *(not implemented in v1.x; delivered for v2.0.0 by H-04)*
-- [x] **Roslyn Analyzers for Pattern Validation**: Provide design-time warnings and code fixes for malformed GitIgnore, Glob, or Regex patterns. *(not implemented in v1.x; delivered for v2.0.0 by H-03)*
+- [x] **OpenTelemetry Integration**: Export metrics and spans for structured observability. *(not implemented in v1.x; delivered for v2.0.0)*
+- [x] **AOT Compilation Validation Pipeline**: Establish strict Native AOT compatibility checks in CI to ensure zero-reflection guarantees remain unbroken. *(not implemented in v1.x; delivered for v2.0.0)*
+- [x] **Roslyn Analyzers for Pattern Validation**: Provide design-time warnings and code fixes for malformed GitIgnore, Glob, or Regex patterns. *(not implemented in v1.x; delivered for v2.0.0)*
 
 ---
 
@@ -98,46 +98,45 @@ The resulting performance measurements and engineering decisions are documented 
 
 *Goal: Make the published claims true, close the highest-value capability gaps, and raise the
 adoption ceiling before v2.0.0. Every item is free of paid services and new runtime dependencies
-unless stated. Detailed tasks for H-01…H-33 live in `private/Tasks/pre-v2-hardening/`; watch mode
-(H-16) is tracked under `private/Tasks/post-v2.0.0/`.*
+unless stated.*
 
 ### Credibility (P0 — required before v2.0.0)
 
-- [x] **H-01 Claims audit**: reconcile the README and roadmap with the code, qualify the
+- [x] **Claims audit**: reconcile the README and roadmap with the code, qualify the
   performance/cancellation claims, and re-audit the three Phase 2 statuses below.
-- [x] **H-02 OpenTelemetry instrumentation**: `ActivitySource` for query spans and `Meter` for
+- [x] **OpenTelemetry instrumentation**: `ActivitySource` for query spans and `Meter` for
   entries/scanned/matched counters and duration, with tests and documentation. No external
   OpenTelemetry package is required; consumers attach exporters.
-- [x] **H-03 Roslyn analyzers for pattern validation**: design-time diagnostics and code fixes for
+- [x] **Roslyn analyzers for pattern validation**: design-time diagnostics and code fixes for
   malformed pattern literals; package, document, and test them.
-- [x] **H-04 AOT validation pipeline**: publish and run a Native AOT sample in CI on .NET 10, with
+- [x] **AOT validation pipeline**: publish and run a Native AOT sample in CI on .NET 10, with
   trimming/AOT warnings as errors.
 
 ### One-pass results (P1 — highest user value)
 
-- [x] **H-05 Entry metadata and filters**: `FileQueryEntry` (`Length`, `CreationTimeUtc`,
+- [x] **Entry metadata and filters**: `FileQueryEntry` (`Length`, `CreationTimeUtc`,
   `LastWriteTimeUtc`, `Attributes`, `IsDirectory`) with `ExecuteEntries()` and
   `MinSize`/`MaxSize`/`ModifiedAfter`/`ModifiedBefore`/`AttributesToSkip`. The enumeration already
   carries this data, so no extra syscalls.
-- [x] **H-06 Directory results**: opt-in directory matches, with documented interaction with
+- [x] **Directory results**: opt-in directory matches, with documented interaction with
   directory-only patterns and pruning.
-- [x] **H-07 Single-path matcher**: public `IsMatch(string)`/`IsMatch(ReadOnlySpan<char>)` and
+- [x] **Single-path matcher**: public `IsMatch(string)`/`IsMatch(ReadOnlySpan<char>)` and
   `Explain(path)` over a compiled pattern set, for linters and IDE plugins.
-- [x] **H-08 CLI `--json` output**: path + metadata for scripts and pipelines.
+- [x] **CLI `--json` output**: path + metadata for scripts and pipelines.
 
 ### Ecosystem and parity (P1/P2)
 
-- [x] **H-09 `.gitignore` file ingestion**: root, nested, `.git/info/exclude`, and optional global
+- [x] **`.gitignore` file ingestion**: root, nested, `.git/info/exclude`, and optional global
   excludes, with Git-accurate scoping and negation.
-- [x] **H-10 `IFileProvider` adapter package**: query an `IFileProvider` (ASP.NET Core, Razor,
+- [x] **`IFileProvider` adapter package**: query an `IFileProvider` (ASP.NET Core, Razor,
   static files, in-memory providers).
-- [x] **H-11 Sync cancellation and progress**: `Execute(query, CancellationToken)` and sync progress
+- [x] **Sync cancellation and progress**: `Execute(query, CancellationToken)` and sync progress
   parity with the async API.
-- [x] **H-12 Brace expansion** `{a,b}` for glob patterns, with escaping rules and tests.
-- [x] **H-13 Multiple roots**: query several directories in one pipeline with deterministic order.
-- [x] **H-14 Validation error positions**: surface the offending index/segment in
+- [x] **Brace expansion** `{a,b}` for glob patterns, with escaping rules and tests.
+- [x] **Multiple roots**: query several directories in one pipeline with deterministic order.
+- [x] **Validation error positions**: surface the offending index/segment in
   `PatternException`/Tooling diagnostics.
-- [x] **H-15 MSBuild task and SARIF exporter**: evaluation-time validation and code-scanning output.
+- [x] **MSBuild task and SARIF exporter**: evaluation-time validation and code-scanning output.
 
 ---
 
@@ -179,42 +178,42 @@ simplifications, on the net10.0;net11.0 baseline.*
   added. Full synthetic re-run **blocked**: BenchmarkDotNet 0.15.8 (latest stable) crashes
   on the net11.0 toolchain (`GetRuntimeVersion not implemented`), so the scheduled/local
   matrix stays on net10.0 until BDN ships .NET 11 support.
-- [x] **H-16 Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
+- [x] **Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
   continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
-  Physical filesystems only. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
+  Physical filesystems only. See [Watch Queries](docs/guides/watch-queries.md).
 - [x] **Repository-aware entry point** *(implemented in v2.1)*:
   `FromRepository` finds the repo root and auto-loads excludes incl. `core.excludesFile`;
-  `--repo` CLI flag. See `docs/guides/repository-queries.md`. *(TASK-22-01)*
+  `--repo` CLI flag. See `docs/guides/repository-queries.md`.
 - [x] **Safe traversal preset** *(implemented in v2.1)*:
-  `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun. *(TASK-22-02)*
+  `WithSafeDefaults()` + `--safe` over the `Follow` cycle footgun.
 - [x] **Standard excludes preset** *(implemented in v2.1)*:
-  opt-in low-precedence junk-dir set. *(TASK-22-03)*
+  opt-in low-precedence junk-dir set.
 - [x] **`filequery doctor`** *(implemented in v2.1)*: sectioned diagnosis
-  for "why excluded / why zero results" (exit 0/2/3). See `docs/guides/doctor.md`. *(TASK-22-04)*
+  for "why excluded / why zero results" (exit 0/2/3). See `docs/guides/doctor.md`.
 - [x] **Result materialization** *(implemented in v2.1)*: safe copy-only `CopyTo` tree
   export with explicit overwrite policy, dry-run counts, progress, and cancellation without
-  partial files; batches scope by `RootPath`. See `docs/guides/exporting-results.md`. *(TASK-22-05)*
+  partial files; batches scope by `RootPath`. See `docs/guides/exporting-results.md`.
 - [x] **Reusable query profiles** *(implemented in v2.1)*: versionable
-  `--config` JSON profiles with CLI-overrides-file precedence. *(TASK-22-06)*
+  `--config` JSON profiles with CLI-overrides-file precedence.
 
 ---
 
 ## Hardening backlog (proposed — correctness and parity improvements)
 
 *Goal: close the known debts from `TECHNICAL_DEBT.md` / `RISKS_AND_ISSUES.md` / `TODO.md`
-before broadening scope further. Task files live in `private/Tasks/v2.1-hardening/`
-(local knowledge base, gitignored); breaking items are staged for a future major.*
+before broadening scope further. Detailed tracking is kept internally; breaking items are
+staged for a future major.*
 
-- [x] **Anchor/invariant consolidation** — one anchor resolver, one `**` invariant. *(TASK-PH-01)*
-- [x] **Bound Glob backtracking** — pathological patterns get a documented bound. *(TASK-PH-02)*
-- [x] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path. *(TASK-PH-03/04)*
-- [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations. *(TASK-PH-05)*
-- [x] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options. *(TASK-PH-06)*
-- [x] **Wildcard ancestor rebasing** for deeper Git roots. *(TASK-PH-07)*
-- [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major). *(TASK-PH-08)*
-- [ ] **Validator exception contract** (major). *(TASK-PH-09)*
-- [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**. *(TASK-PH-10/11/12)*
-- [ ] **`CopyTo` polish** — timestamp preservation + async overloads. *(TASK-PH-13)*
+- [x] **Anchor/invariant consolidation** — one anchor resolver, one `**` invariant.
+- [x] **Bound Glob backtracking** — pathological patterns get a documented bound.
+- [x] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path.
+- [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations.
+- [x] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options.
+- [x] **Wildcard ancestor rebasing** for deeper Git roots.
+- [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
+- [ ] **Validator exception contract** (major).
+- [ ] **Safety budgets**, **aggregated validation errors**, **CI/test hardening**.
+- [ ] **`CopyTo` polish** — timestamp preservation + async overloads.
 
 ---
 
@@ -223,9 +222,9 @@ before broadening scope further. Task files live in `private/Tasks/v2.1-hardenin
 The following work was evaluated and deliberately left out of v2.0.0. It is tracked in its own
 group so it cannot be mistaken for release scope.
 
-- [x] **H-16 Watch mode** *(moved to the v2.1.0 scope above; completed there)*:
+- [x] **Watch mode** *(moved to the v2.1.0 scope above; completed there)*:
   `FileSystemWatcher`-backed continuous queries. Prerequisites (entry metadata, single-path
-  matching, `.gitignore` ingestion) are complete. See `private/Tasks/post-v2.0.0/TASK-H-16.md`.
+  matching, `.gitignore` ingestion) are complete. See [Watch Queries](docs/guides/watch-queries.md).
 
 ---
 

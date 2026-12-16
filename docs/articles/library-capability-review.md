@@ -1,7 +1,7 @@
 # Library Capability Review
 
 _Date: 2026-11-01. Status: refreshed after the v2.0.0 hardening cycle. Peer comparisons that
-used to live in this page were moved to `private/library-capability-review.md`; the public
+used to live in this page were moved to the internal knowledge base; the public
 documentation no longer names or ranks third-party alternatives._
 
 This review answers two questions:
@@ -79,7 +79,7 @@ covered by code, tests, and documentation.
 | **AOT validation pipeline** | No `PublishAot` or AOT step in CI | H-04 added the `AotSmoke` host and a linux-x64 `PublishAot` CI job that runs a real query with warnings as errors. |
 | **“1M–2M files/sec”** | Measured ~573k entries/s in a warm-cache enumeration benchmark | H-01 removed the unsupported claim and qualified the measured baseline. |
 | **“Deep cancellation across all hot paths”** | Only the async API accepted a token | H-11 added synchronous `Execute`/`ExecuteEntries` overloads with cancellation and progress parity. |
-| **Phase 2 Done statuses** | `TASK-2-07/08/09` were marked Done without code | The three tasks are documented as rejected for v1 and superseded by the completed H-02/H-03/H-04 tasks. |
+| **Phase 2 Done statuses** | Three roadmap items were marked Done without code | They are documented as rejected for v1 and superseded by the completed telemetry, analyzer, and AOT work. |
 
 The repository now runs `scripts/docs/check-readme-claims.ps1` in the documentation workflow, and the
 release checklist requires the claims and link checks before tagging. This prevents the same drift
@@ -130,19 +130,18 @@ from returning silently.
 3. **Watch mode** only if a concrete IDE/dev-tool consumer needs push updates; define event,
    coalescing, and failure semantics before implementation.
 4. **Low-priority debt** (dead code, anchor deduplication, cycle-set comparer, broader symlink
-   policy tests) remains tracked in `private/TODO.md` and `private/TECHNICAL_DEBT.md`, not in the
-   release scope.
+   policy tests) remains tracked internally, not in the release scope.
 
 ---
 
 ## Appendix — evidence
 
 - Claims audited: `README.md` (features, performance), `ROADMAP.md` (Phase 2 and Phase 5.5),
-  `private/API.md`.
+  and the internal API reference.
 - Enumeration metadata source: `src/Jeninnet.FileQuery/IO/FileSystem.cs`
   (`TransformEntry(ref System.IO.Enumeration.FileSystemEntry entry)`).
 - Ceiling measurement: `docs/performance/native-enumeration-research.md`.
 - 1M-file measurement: `docs/performance/phase7-perf-investigation.md`.
-- Test and release evidence: `private/TESTING.md`, `private/CHANGELOG.md`.
-- Historical peer analysis (internal only): `private/library-capability-review.md`.
+- Test and release evidence is kept in the internal knowledge base.
+- Historical peer analysis is kept in the internal knowledge base (internal only).
 
