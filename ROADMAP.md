@@ -212,6 +212,7 @@ staged for a future major.*
 - [x] **Wildcard ancestor rebasing** for deeper Git roots.
 - [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
 - [ ] **Validator exception contract** (major).
+- [ ] **Cycle-safe `Follow` semantics** (major).
 - [x] **Safety budgets** — opt-in entries/bytes/duration caps with loud failure.
 - [x] **Aggregated validation errors** — every invalid pattern reported in one pass.
 - [x] **CI/test hardening** — samples executed in CI, SHA-pinned actions, shared validation corpus.
