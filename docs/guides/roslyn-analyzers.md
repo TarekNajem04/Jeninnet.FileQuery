@@ -22,6 +22,7 @@ application.
 | Rule | Severity | Enabled | Description |
 |---|---|---|---|
 | `JNQ1001` | Warning | Yes | A pattern literal is structurally malformed. |
+| `JNQ1002` | Warning | Yes | `SymlinkPolicy.Follow` is selected without cycle detection. |
 
 `JNQ1001` mirrors the structural checks of `PatternInspector.Validate` in the Tooling SDK:
 trailing unescaped backslashes, missing or empty bracket expressions, nested brackets, invalid
@@ -70,6 +71,26 @@ builder.Where("src/[[a-z].cs"); // JNQ1001: nested brackets are not supported
 The diagnostic underlines the offending segment so the fix location is never a guess.
 
 ---
+
+## Unsafe symlink policy (JNQ1002)
+
+`SymlinkPolicy.Follow` follows links with **no cycle detection**: on a cyclic tree the
+traversal can run indefinitely. The analyzer warns at the call site so the hazard is caught
+at design time instead of hanging a build or a batch job:
+
+```csharp
+var risky = FileQuery.From(root)
+    .WithSymlinkPolicy(SymlinkPolicy.Follow); // JNQ1002
+
+var safe = FileQuery.From(root)
+    .WithSafeDefaults(); // FollowWithCycleDetection + skip policies
+```
+
+It also catches `Follow` nested in options: `.WithTraversal(new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow))`.
+The code fix rewrites the reference to `FollowWithCycleDetection` (same reachability, plus
+the cycle guard). Like JNQ1001, only direct references in builder calls are analyzed — a
+policy routed through a variable is out of scope by design. Configure severity the same way
+(`dotnet_diagnostic.JNQ1002.severity = error` promotes it to a build break).
 
 ## Limits
 

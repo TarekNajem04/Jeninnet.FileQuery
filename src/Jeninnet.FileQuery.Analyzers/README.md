@@ -27,6 +27,19 @@ var query = FileQuery.From(root)
     .Where(PatternKind.GitIgnore, ["src/[abc"]); // JNQ1001: missing closing bracket
 ```
 
+`JNQ1002` — unsafe symlink policy (`SymlinkPolicy.Follow` has no cycle detection, so a
+cyclic tree can loop forever):
+
+```csharp
+using Jeninnet.FileQuery.Traversal;
+
+var query = FileQuery.From(root)
+    .WithSymlinkPolicy(SymlinkPolicy.Follow); // JNQ1002: use FollowWithCycleDetection
+```
+
+The fix rewrites `Follow` to `FollowWithCycleDetection` (reachability is unchanged; the
+cycle guard is added). `WithSafeDefaults()` is the one-call alternative.
+
 The analyzer inspects constant strings passed to `FileQueryBuilder.Where`, including:
 
 - plain string literals;

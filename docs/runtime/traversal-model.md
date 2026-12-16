@@ -87,6 +87,10 @@ public enum SymlinkPolicy
 
 The default `Ignore` is the safe choice. `Follow` is appropriate for filesystems where symlinks are used as first-class directory structures. `Follow` performs no cycle detection, so a symlink cycle can make traversal run indefinitely; use `FollowWithCycleDetection` for any tree that may contain cycles. `FollowWithCycleDetection` adds a `HashSet<string>` to detect circular references at the cost of additional allocation per traversal.
 
+The Roslyn analyzer flags direct `SymlinkPolicy.Follow` selections in builder calls as
+`JNQ1002` (with a one-click fix to `FollowWithCycleDetection`), so the hazard surfaces at
+design time rather than as a hung query. See [Roslyn Analyzer](../guides/roslyn-analyzers.md).
+
 ### Safe preset
 
 `FileQueryBuilder.WithSafeDefaults()` bundles the three safe choices in one call, so a

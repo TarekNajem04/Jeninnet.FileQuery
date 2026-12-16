@@ -30,11 +30,12 @@ namespace Jeninnet.FileQuery.Analyzers;
 [Shared]
 public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
     private const string DIAGNOSTIC_ID = "JNQ1001";
+    private const string UNSAFE_SYMLINK_DIAGNOSTIC_ID = "JNQ1002";
     private const string MALFORMATION_PROPERTY = "Malformation";
     private const string MISSING_CLOSING_BRACKET = "MissingClosingBracket";
 
     /// <inheritdoc/>
-    public override ImmutableArray<string> FixableDiagnosticIds => [DIAGNOSTIC_ID];
+    public override ImmutableArray<string> FixableDiagnosticIds => [DIAGNOSTIC_ID, UNSAFE_SYMLINK_DIAGNOSTIC_ID];
 
     /// <inheritdoc/>
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -48,6 +49,21 @@ public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
         }
 
         foreach(var diagnostic in context.Diagnostics) {
+            if(string.Equals(diagnostic.Id, UNSAFE_SYMLINK_DIAGNOSTIC_ID, StringComparison.Ordinal)) {
+                var memberAccess = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) as MemberAccessExpressionSyntax;
+
+                if(memberAccess is not null) {
+                    context.RegisterCodeFix(
+                        CodeAction.Create(
+                            "Use FollowWithCycleDetection",
+                            cancellationToken => ApplySymlinkFixAsync(context.Document, memberAccess, cancellationToken),
+                            equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
+                        diagnostic);
+                }
+
+                continue;
+            }
+
             if(!diagnostic.Properties.TryGetValue(MALFORMATION_PROPERTY, out var kind) || kind is null) {
                 continue;
             }
@@ -137,4 +153,27 @@ public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
     /// <param name="literal">The literal expression.</param>
     private static bool IsRawString(LiteralExpressionSyntax literal) =>
         literal.Token.Text.StartsWith("\"\"\"", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Replaces a <c>Follow</c> member access with <c>FollowWithCycleDetection</c>.
+    /// </summary>
+    /// <param name="document">The document containing the member access.</param>
+    /// <param name="memberAccess">The unsafe member access to rewrite.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    private static async Task<Document> ApplySymlinkFixAsync(
+        Document document,
+        MemberAccessExpressionSyntax memberAccess,
+        CancellationToken cancellationToken
+    ) {
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+
+        if(root is null) {
+            return document;
+        }
+
+        var replacement = memberAccess.WithName(
+            SyntaxFactory.IdentifierName("FollowWithCycleDetection").WithTriviaFrom(memberAccess.Name));
+
+        return document.WithSyntaxRoot(root.ReplaceNode(memberAccess, replacement));
+    }
 }
