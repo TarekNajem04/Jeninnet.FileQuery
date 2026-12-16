@@ -26,8 +26,10 @@ build-time package; it adds no runtime reference.
 ```
 
 `FileQueryPatterns` is semicolon-delimited. A malformed pattern fails the build with `JNQ2001`
-before `CoreCompile`. Every malformed pattern produces its own `JNQ2001` error in the same
-build. Relative SARIF paths resolve against the project directory.
+before `CoreCompile`. Validation runs the full compilation pipeline (structural rules plus
+invariants and regex compilation), so the verdicts match what the engine would do at runtime.
+Every malformed pattern produces its own `JNQ2001` error in the same build. Relative SARIF
+paths resolve against the project directory.
 
 A failing build looks like this — note the rule id, the offending pattern, and the position:
 

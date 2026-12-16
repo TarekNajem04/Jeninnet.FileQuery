@@ -62,6 +62,7 @@ C# files. When no pattern is supplied, every file is returned.
 | `--gitignore` | GitIgnore | Applied in order. |
 | `--glob` | Glob | Applied in order. |
 | `--regex` | Regex | The `r:` prefix is optional. |
+| `--dialect <name>` | Forced | `hybrid` (default), `gitignore`, `glob`, or `regex`; applies to every pattern. Cannot be combined with the typed options. |
 
 Multiple patterns are separated with `;`:
 
@@ -97,7 +98,7 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--no-untracked` | Exclude untracked files from a change-set query. |
 | `--explain` | Write per-file include/exclude reasons instead of matching paths. |
 | `--ignore-files` | Load root/nested `.gitignore`, `.git/info/exclude`, and optional global rules. |
-| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files` or `--repo`. |
+| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files`, `--repo`, or `--standard-excludes`. |
 | `--standard-excludes` | Exclude the curated junk-directory set; implies ignore-file loading. See [Git Ignore Files](gitignore-files.md). |
 | `--repo` | Root the query at the enclosing Git repository and auto-load its ignore files. See [Repository Queries](repository-queries.md). |
 | `--safe` | Safe preset: follow links with cycle detection, skip inaccessible entries; an explicit `--symlinks` wins. |
@@ -107,14 +108,17 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--json` | Write one JSON object per line with path and metadata; combines with `--explain` and diff-aware queries. |
 | `--config <file>` | Load a reusable JSON query profile; explicit flags win. See [Reusable Query Profiles](query-profiles.md). |
 | `--watch` | Watch the root and print added/removed/modified matches as files change; runs until Ctrl+C. |
-| `--watch-debounce-ms <n>` | Debounce interval in milliseconds for `--watch` (default 250); requires `--watch`. |
+| `--watch-debounce-ms <n>` | Debounce interval in milliseconds for `--watch` (default 250, minimum 1); requires `--watch`. |
 | `--copy-to <dir>` | Export matches to a destination directory instead of printing them. |
 | `--copy-policy <policy>` | `fail-if-exists` (default), `skip`, or `overwrite`; requires `--copy-to`. |
+| `--preserve-timestamps` | Keep source modification times on exported files; requires `--copy-to`. |
 | `--max-entries <n>` | Maximum entries examined before failing (safety budget). |
 | `--max-bytes <n>` | Maximum total size of matched files before failing (safety budget). |
 | `--max-duration-seconds <n>` | Maximum traversal duration in seconds before failing (safety budget). |
 
-`--no-recursive` and `--depth` are mutually exclusive.
+`--no-recursive` and `--depth` are mutually exclusive. Ignore-file loading
+(`--ignore-files`, `--repo`, `--standard-excludes`) cannot be combined with a forced
+non-GitIgnore `--dialect` (`glob`/`regex`); use `hybrid` or `gitignore` instead.
 
 ### Repository mode, safe preset, and standard excludes
 
@@ -147,7 +151,7 @@ dotnet-filequery --config queries/inventory.json --depth 1
 
 Profiles are versionable JSON files holding any query setting; explicitly supplied flags win
 over profile values. See [Reusable Query Profiles](query-profiles.md) for the schema and the
-documented examples (each executed by the test suite).
+documented examples (the minimal and kitchen-sink examples are executed by the test suite).
 
 ### Watch mode
 
@@ -157,10 +161,11 @@ dotnet-filequery --root . --watch "**;!*.cs"
 dotnet-filequery --root . --watch --watch-debounce-ms 1000 "**;!*.cs"
 ```
 
-Output lines are `added:`, `removed:`, and `modified:` followed by the path (absolute, or
-relative with `--relative`). A watcher error (for example a deleted root) prints an `error:`
-line and watching continues. `--watch` cannot be combined with `--count`, `--null`, `--json`,
-`--explain`, or `--copy-to`.
+Output starts with a `watching: <root>` line, followed by `added:`, `removed:`, and
+`modified:` lines (path absolute, or relative with `--relative`). A watcher error (for
+example a deleted root) prints an `error:` line and watching continues. With a
+change baseline (`--changed-since`), the baseline is resolved once at startup. `--watch`
+cannot be combined with `--count`, `--null`, `--json`, `--explain`, or `--copy-to`.
 
 ### Exporting matches
 
@@ -274,10 +279,10 @@ See [Diff-Aware Queries](diff-aware-queries.md) for the full semantics.
 # All Markdown files under the documentation folder
 dotnet-filequery --root docs --glob "**/*.md"
 
-# Every C# file except tests, relative to the repository root
+# Every C# file (tests included), relative to the repository root
 dotnet-filequery --root . --regex "\.cs$" --relative
 
-# Files changed in the last level of the tree
+# Files one level below the root
 dotnet-filequery --depth 1
 
 # Ignore build output and dependency folders
@@ -305,12 +310,14 @@ dotnet-filequery doctor --config queries/inventory.json
 
 Exit code `0` means healthy, `2` means invalid usage, and `3` means the diagnosis found a
 problem (the `reason:` line names it: `missing-root`, `invalid-pattern`,
-`zero-matches-patterns`, `zero-matches-ignored`, `zero-matches-baseline`, `root-empty`).
+`zero-matches-patterns`, `zero-matches-ignored`, `zero-matches-baseline`, `root-empty`,
+`probe-error`, `limit-exceeded`).
 Unknown flags are rejected instead of being silently treated as patterns. `doctor` accepts
-the query options directly (`--safe`, `--standard-excludes`, `--depth`, `--no-recursive`,
-`--symlinks`, `--ignore-case`, `--repo`, `--config`, ignore-file options) but rejects the
-execution modes `--watch` and `--copy-to`. See
-[Diagnosing Queries with doctor](doctor.md).
+the diagnostic query options directly (`--safe`, `--standard-excludes`, `--depth`,
+`--no-recursive`, `--symlinks`, `--ignore-case`, `--repo`, `--config`, `--max-entries`,
+`--max-bytes`, `--max-duration-seconds`, `--changed-since`, `--changed-since-date`,
+`--no-untracked`, ignore-file options) but rejects the execution modes `--watch` and
+`--copy-to`. See [Diagnosing Queries with doctor](doctor.md).
 
 ---
 

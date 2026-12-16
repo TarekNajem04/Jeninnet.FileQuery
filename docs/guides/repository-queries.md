@@ -8,6 +8,7 @@ discovery, `info/exclude` loading, and global excludes by hand.
 
 ```csharp
 using Jeninnet.FileQuery;
+using Jeninnet.FileQuery.Enums;
 
 // Started anywhere inside the working tree; the query runs at the repository root.
 var files = FileQueryBuilder.FromRepository(@"C:\code\my-repo\src")
@@ -50,6 +51,7 @@ fails with a usage error outside a working tree.
 - **Auto-detection is opt-in.** Plain `UseGitIgnoreFiles()` never reads Git configuration,
   preserving previous behavior; only `FromRepository` (and `--repo`) turn it on.
 - **No `include.path` chains.** Only the direct `core.excludesFile` value is read.
-- **Wildcard-ancestor rebasing.** Rules from a parent `.gitignore` that use bare wildcards
-  (`*`, `**`) are still applied unanchored below a deeper query root; only literal and
-  anchored rules are rebased. This matches the documented loader limitation.
+- **Wildcard-ancestor rebasing.** Positive parent rules with bare wildcards that match a
+  query-root path segment (for example `s*/` above a `sub` root) are rebased to `/**` so
+  they still exclude the subtree below the deeper root; negated and non-matching unanchored
+  rules keep their any-depth meaning.

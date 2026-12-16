@@ -7,16 +7,19 @@ pattern problems to users.
 
 ## Pattern validation
 
-Malformed patterns fail during compilation, before traversal starts. `PatternException` carries the
-validator's reason and, when known, the offending character position and slash-separated segment:
+Malformed patterns fail during compilation — which happens when the query is executed
+(plan building), not inside `Build()`. `PatternException` carries the validator's reason and,
+when known, the offending character position and slash-separated segment:
 
 ```csharp
+var query = FileQuery.From(root)
+    .UsingGlob()
+    .Where(PatternKind.Glob, ["src/[abc"])
+    .Build();
+
 try
 {
-    var query = FileQuery.From(root)
-        .UsingGlob()
-        .Where(PatternKind.Glob, ["src/[abc"])
-        .Build();
+    var files = query.Execute().ToList();
 }
 catch(PatternException ex)
 {
@@ -100,7 +103,9 @@ token.
 
 | Situation | Exception |
 |---|---|
-| Null/blank root or null options | `InvalidOperationException` (current contract; normalization to argument exceptions is planned for the next major version) |
+| Null root (entry points) | `ArgumentNullException` |
+| Empty root | `ArgumentException` |
+| Whitespace-only root reaching `Build()`, or null options inside the validator | `InvalidOperationException` (current contract; normalization to argument exceptions is planned for the next major version) |
 | Invalid path characters, over-long path, malformed UNC path | `ArgumentException` |
 | Root does not exist | `DirectoryNotFoundException` at `Build()` |
 | Typed pattern conflicts with the selected matching mode | `InvalidOperationException` |

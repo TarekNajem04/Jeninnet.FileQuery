@@ -6,6 +6,7 @@ query, then export its matches.
 
 ```csharp
 using Jeninnet.FileQuery;
+using Jeninnet.FileQuery.Enums;
 using Jeninnet.FileQuery.Export;
 
 var result = FileQueryExport.CopyTo(
@@ -51,16 +52,22 @@ var result = FileQueryExport.CopyTo(
 
 `CopyToAsync` mirrors `CopyTo` for both overloads — same policy, dry-run, progress, and
 cancellation (a cancelled export still leaves no truncated in-flight file), without blocking
-async hosts on synchronous IO:
+async hosts on synchronous IO. The overloads take materialized paths/entries, so collect the
+query results first:
 
 ```csharp
+var paths = FileQuery.From(root).Execute().ToList();
+
 var result = await FileQueryExport.CopyToAsync(
-    FileQuery.From(root).ExecuteAsync(),
+    paths,
     sourceRoot: root,
     destination: dest,
     options: new FileQueryCopyOptions(PreserveTimestamps: true),
     cancellationToken: token);
 ```
+
+The CLI exposes the same export without the async surface: `--copy-to` with `--copy-policy`
+and `--preserve-timestamps`.
 
 Cancellation is honored between files. Each file streams through a temporary sibling file
 that is moved into place, so a cancelled or failed copy never leaves a truncated file

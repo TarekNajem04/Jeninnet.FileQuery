@@ -156,7 +156,7 @@ unless stated.*
   DependencyInjection, FileProviders, Tooling, and the global tool. The Build package remains a
   build-time `net10.0` task; the analyzer packages remain `netstandard2.0` for the Roslyn host.
 - [x] **CI matrix**: build and test both target frameworks on Windows, Linux, and macOS
-  (`dotnet test` runs every TFM; soak/AOT/benchmarks cover both TFMs explicitly).
+  (`dotnet test` runs every TFM; soak/AOT cover both TFMs explicitly; synthetic benchmarks stay net10.0-only until BenchmarkDotNet ships .NET 11 support).
 - [x] **AOT and trimming validation on .NET 11**: the smoke host publishes and runs with
   `PublishAot` on both `net10.0` and `net11.0`, with trimming warnings as errors.
 - [ ] **Performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak reference. **Moved to the v2.1.0 scope below; in progress there.**
@@ -208,7 +208,7 @@ staged for a future major.*
 - [x] **Bound Glob backtracking** — pathological patterns get a documented bound.
 - [x] **`WithSymlinkPolicy` convenience** + `Follow` hazard guardrail path.
 - [x] **Honest DI registrations** — wire the pipeline or remove the dead registrations.
-- [x] **CLI parity** — `--watch`, `--copy-to`, full `doctor` options.
+- [x] **CLI parity** — `--watch`, `--copy-to`, diagnostic `doctor` options (incl. change baseline and safety budgets).
 - [x] **Wildcard ancestor rebasing** for deeper Git roots.
 - [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
 - [ ] **Validator exception contract** (major).

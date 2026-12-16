@@ -8,6 +8,7 @@ answer to "tell me when my results change" without polling.
 
 ```csharp
 using Jeninnet.FileQuery;
+using Jeninnet.FileQuery.Enums;
 using Jeninnet.FileQuery.Watching;
 
 var query = FileQuery.From(root)
@@ -42,8 +43,11 @@ watcher.Stop();
 - **Matched set only.** Filesystem activity on files the query does not match is observed but
   never reported. A rescan that leaves the matched set unchanged raises no event.
 - **Debounced.** Bursts of filesystem notifications collapse into one rescan after the
-  debounce interval (default 250 ms; configurable via the constructor). A buffer overflow
-  likewise collapses into a single full rescan.
+  debounce interval (default 250 ms; configurable via the constructor; the CLI requires a
+  value of at least 1 ms). A buffer overflow likewise collapses into a single full rescan.
+- **Diff-aware baselines freeze at start.** With `--changed-since`/`--changed-since-date`,
+  the Git allow-list is resolved once when watching begins; files that become "changed
+  since" later do not join the watched set.
 - **Rename surfaces as remove + add.** A rename reports the old path in `Removed` and the new
   path in `Added`; the watcher does not pair them.
 - **Modify means size or timestamp changed.** Directories themselves are not tracked as
@@ -58,8 +62,9 @@ watcher.Stop();
   `FileSystemWatcher`. Queries built against virtual file systems (`IFileProvider`) are not
   supported.
 - **Threading.** Events fire on a thread-pool timer thread; handlers must return quickly and
-  must not throw. `Stop()` and `Dispose()` never invoke handlers, so calling them from inside
-  a handler does not deadlock.
+  must not throw, and must not call `Start()` re-entrantly. `Stop()` and `Dispose()` never
+  invoke handlers, so calling them from inside a handler does not deadlock. Calling `Start()`
+  after `Dispose()` throws `ObjectDisposedException`.
 - **No push streaming.** The watcher polls by re-running the query after quiet periods; it
   does not stream per-event deltas and does not guarantee delivery of every intermediate
   state — only that the matched set converges to the latest scan.
@@ -69,8 +74,9 @@ watcher.Stop();
 | Member | Purpose |
 |---|---|
 | `FileQueryWatcher(query, debounceInterval?, engine?)` | Binds a query; optional custom debounce and engine (tests). |
-| `Changed` | Fires with `Added` / `Removed` / `Modified` absolute paths. |
-| `Error` | Fires with the exception from a failed rescan; watching continues. |
-| `Start()` / `Stop()` | Begin/end watching; `Start` snapshots silently, `Stop` is idempotent. |
+| `Changed` | Fires with `Added` / `Removed` / `Modified` absolute paths (`WatchChangedEventArgs`). |
+| `WatchChangedEventArgs.HasChanges` | Whether any of the three lists is non-empty. |
+| `Error` | Fires with a `WatcherErrorEventArgs` carrying the rescan exception (`Error`); watching continues. |
+| `Start()` / `Stop()` | Begin/end watching; `Start` snapshots silently (and throws `ObjectDisposedException` after disposal), `Stop` is idempotent. |
 | `IsRunning` | Whether the watcher is active. |
 | `Dispose()` | Stops watching and releases the watcher and timer; idempotent. |

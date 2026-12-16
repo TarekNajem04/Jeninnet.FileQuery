@@ -86,7 +86,10 @@ var safe = FileQuery.From(root)
     .WithSafeDefaults(); // FollowWithCycleDetection + skip policies
 ```
 
-It also catches `Follow` nested in options: `.WithTraversal(new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow))`.
+It also catches `Follow` nested in options: `.WithTraversal(new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow))`,
+standalone options constructions (`new TraversalOptions(...)`, `new FileQueryOptions(...)`,
+`new FileQueryOptionsConfig(...)`), and bare `Follow` identifiers imported with
+`using static Jeninnet.FileQuery.Enums.SymlinkPolicy`.
 The code fix rewrites the reference to `FollowWithCycleDetection` (same reachability, plus
 the cycle guard). Like JNQ1001, only direct references in builder calls are analyzed — a
 policy routed through a variable is out of scope by design. Configure severity the same way

@@ -91,9 +91,10 @@ applies when neither the profile nor the command line sets the value:
 | `safe` | boolean | `false` | `--safe` |
 | `standardExcludes` | boolean | `false` | `--standard-excludes` |
 | `watch` | boolean | `false` | `--watch` |
-| `watchDebounceMs` | integer ≥ 0 | `250` | `--watch-debounce-ms` |
+| `watchDebounceMs` | integer ≥ 1 | `250` | `--watch-debounce-ms` |
 | `copyTo` | string (path) | unset | `--copy-to` |
 | `copyPolicy` | `fail-if-exists`/`skip`/`overwrite` | `fail-if-exists` | `--copy-policy` |
+| `preserveTimestamps` | boolean | `false` | `--preserve-timestamps` |
 | `maxEntries` | integer ≥ 0 | unlimited | `--max-entries` |
 | `maxBytes` | integer ≥ 0 | unlimited | `--max-bytes` |
 | `maxDurationSeconds` | integer ≥ 0 | unlimited | `--max-duration-seconds` |
@@ -110,7 +111,9 @@ else in the schema: no secrets, no credentials — profiles are safe to commit.
 
 Typed pattern options (`gitignore`, `glob`, `regex`) cannot be combined with a forced
 `--dialect`, exactly as on the command line. Command-line patterns as a group replace the
-profile's `patterns` array; they do not merge with it.
+profile's `patterns` array; they do not merge with it. Boolean switches are presence-only on
+the command line, so a profile `true` (for example `count`) cannot be turned off by a flag —
+set it to `false` in the profile instead.
 
 ## Errors
 
