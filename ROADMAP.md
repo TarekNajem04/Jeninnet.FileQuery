@@ -195,6 +195,27 @@ group so it cannot be mistaken for release scope.
 
 ---
 
+## v2.2.0 (proposed — not scheduled, pending owner approval)
+
+*Goal: simplify the filesystem workflows users still assemble by hand. All six are additive
+(minor-release compatible); none changes defaults or existing signatures. Task files live in
+`private/Tasks/v2.2-proposals/` (local knowledge base, gitignored).*
+
+- [ ] **Repository-aware entry point** (`FromRepository`): find the enclosing repo root,
+  auto-load global/info excludes, discover `core.excludesFile`. *(TASK-22-01)*
+- [ ] **Safe traversal preset** (`WithSafeDefaults` + `--safe`): one-call pit of success
+  over the `Follow` cycle footgun. *(TASK-22-02)*
+- [ ] **Standard excludes preset** (`WithStandardExcludes`): opt-in low-precedence junk-dir
+  set that explicit patterns always override. *(TASK-22-03)*
+- [ ] **`filequery doctor`**: sectioned diagnosis for "why excluded / why zero results".
+  *(TASK-22-04)*
+- [ ] **Result materialization** (`CopyTo` export): safe copy-only tree export with dry-run
+  and progress; move/delete stay out of scope. *(TASK-22-05)*
+- [ ] **Reusable query profiles** (`--config` file): versionable, trim-safe JSON profiles
+  with CLI-overrides-file precedence. *(TASK-22-06)*
+
+---
+
 ## Future Performance Work
 
 Performance optimization remains an ongoing engineering concern, but future work will be driven by measured evidence rather than speculative optimization.
