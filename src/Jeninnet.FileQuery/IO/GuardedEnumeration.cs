@@ -34,30 +34,15 @@ internal static class GuardedEnumeration {
     )
         where TEnumerator : class, IDisposable {
         var yielded = 0;
-        var attempt = 0;
-        var skip = 0;
-        TEnumerator? enumerator = null;
+        var cursor = new RetryCursor<TEnumerator>(createEnumerator, moveNext, selectEntry, ignoreInaccessible, errorRecovery, attempts);
 
         try {
-            while(attempt < attempts) {
-                var kind = TryAdvance(
-                    createEnumerator,
-                    moveNext,
-                    selectEntry,
-                    ignoreInaccessible,
-                    errorRecovery,
-                    attempt,
-                    attempts,
-                    ref skip,
-                    ref enumerator,
-                    out var entry);
-
-                switch(kind) {
+            while(cursor.Attempt < attempts) {
+                switch(cursor.Advance(out var entry)) {
                     case AdvanceKind.Break:
                         yield break;
                     case AdvanceKind.Retry:
-                        attempt++;
-                        skip = yielded;
+                        cursor.Skip = yielded;
                         continue;
                     default:
                         yielded++;
@@ -67,7 +52,7 @@ internal static class GuardedEnumeration {
             }
         }
         finally {
-            enumerator?.Dispose();
+            cursor.DisposeEnumerator();
         }
     }
 
@@ -134,53 +119,78 @@ internal static class GuardedEnumeration {
     /// <param name="enumerator">The live enumerator, or <see langword="null"/> between attempts.</param>
     /// <param name="entry">The entry to yield when the result is <see cref="AdvanceKind.Entry"/>.</param>
     /// <returns>The step outcome.</returns>
-    private static AdvanceKind TryAdvance<TEnumerator>(
+    private sealed class RetryCursor<TEnumerator>(
         Func<TEnumerator> createEnumerator,
         Func<TEnumerator, bool> moveNext,
         Func<TEnumerator, FileSystemEntry?> selectEntry,
         bool ignoreInaccessible,
         FileQueryErrorRecoveryOptions errorRecovery,
-        int attempt,
-        int attempts,
-        ref int skip,
-        ref TEnumerator? enumerator,
-        out FileSystemEntry? entry
+        int attempts
     )
         where TEnumerator : class, IDisposable {
-        entry = null;
+        /// <summary>Gets the current attempt index.</summary>
+        public int Attempt { get; private set; }
 
-        try {
-            enumerator ??= CreateWithSkip(createEnumerator, moveNext, ref skip);
-
-            if(enumerator is null) {
-                return AdvanceKind.Break;
-            }
-
-            while(moveNext(enumerator)) {
-                entry = selectEntry(enumerator);
-
-                if(entry is not null) {
-                    return AdvanceKind.Entry;
-                }
-            }
-
-            enumerator.Dispose();
-            enumerator = null;
-            return AdvanceKind.Break;
+        /// <summary>Gets or sets the number of already-yielded entries to skip on (re)creation.</summary>
+        public int Skip {
+            get => _skip;
+            set => _skip = value;
         }
-        catch(Exception ex) when(FileSystemGuards.IsRecoverable(ex)) {
-            enumerator?.Dispose();
-            enumerator = null;
 
-            if(FileSystemGuards.ShouldSkip(ignoreInaccessible, errorRecovery, attempt, attempts)) {
+        private int _skip;
+
+        private TEnumerator? _enumerator;
+
+        /// <summary>
+        /// Advances by one guarded step: creates the enumerator (consuming the already-yielded
+        /// prefix) on first use, moves to the next item the selector accepts, and converts
+        /// recoverable failures into the shared skip/retry decision.
+        /// </summary>
+        /// <param name="entry">The entry to yield when the result is <see cref="AdvanceKind.Entry"/>.</param>
+        /// <returns>The step outcome.</returns>
+        public AdvanceKind Advance(out FileSystemEntry? entry) {
+            entry = null;
+
+            try {
+                _enumerator ??= CreateWithSkip(createEnumerator, moveNext, ref _skip);
+
+                if(_enumerator is null) {
+                    return AdvanceKind.Break;
+                }
+
+                while(moveNext(_enumerator)) {
+                    entry = selectEntry(_enumerator);
+
+                    if(entry is not null) {
+                        return AdvanceKind.Entry;
+                    }
+                }
+
+                _enumerator.Dispose();
+                _enumerator = null;
                 return AdvanceKind.Break;
             }
+            catch(Exception ex) when(FileSystemGuards.IsRecoverable(ex)) {
+                _enumerator?.Dispose();
+                _enumerator = null;
 
-            if(errorRecovery.Action is FileQueryErrorAction.Retry && attempt < attempts - 1) {
-                return AdvanceKind.Retry;
+                if(FileSystemGuards.ShouldSkip(ignoreInaccessible, errorRecovery, Attempt, attempts)) {
+                    return AdvanceKind.Break;
+                }
+
+                if(errorRecovery.Action is FileQueryErrorAction.Retry && Attempt < attempts - 1) {
+                    Attempt++;
+                    return AdvanceKind.Retry;
+                }
+
+                throw;
             }
+        }
 
-            throw;
+        /// <summary>Disposes the live enumerator, if any.</summary>
+        public void DisposeEnumerator() {
+            _enumerator?.Dispose();
+            _enumerator = null;
         }
     }
 
