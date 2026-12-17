@@ -41,7 +41,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
             )
         );
 
-        await TestAssertEx.ThrowsAsync<Exception>(async () => {
+        await ((Func<Task>)(async () => {
             try {
                 await foreach(var _ in fileQueryEngine.ExecuteAsync(
                     new(env.Root, options),
@@ -58,7 +58,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                 // Valid exception - rethrow so ThrowsAsync can catch it
                 throw;
             }
-        });
+        })).Should().ThrowAsync<Exception>();
     }
 
     /// <summary>
@@ -87,8 +87,8 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // inaccessible dir is skipped
-        TestAssertEx.ContainsSingle(results);
-        TestAssertEx.EndsWith(results.Single(), "root.txt");
+        results.Should().ContainSingle();
+        results.Single().Should().EndWith("root.txt");
     }
 
     /// <summary>
@@ -124,7 +124,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // Should get 3 files: ok1, ok2, okSub/inner
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>

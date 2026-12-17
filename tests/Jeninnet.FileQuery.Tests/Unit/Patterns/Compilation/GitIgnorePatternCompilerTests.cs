@@ -76,7 +76,7 @@ public class GitIgnorePatternCompilerTests {
     public void NegatedPattern_ShouldSetIsNegated() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "!bin/");
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
 
         compiledPattern.IsNegated.Should().BeTrue();
@@ -87,7 +87,7 @@ public class GitIgnorePatternCompilerTests {
          * 2- bin produce segments:
          * [Literal(bin)] // PatternToken[] { new LiteralToken() }
          */
-        TestAssertEx.HasCount(compiledPattern.Segments, 2);
+        compiledPattern.Segments.Should().HaveCount(2);
     }
 
     /// <summary>
@@ -97,12 +97,12 @@ public class GitIgnorePatternCompilerTests {
     public void AnchoredPattern_ShouldProduceSegments() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "/obj/**/*.tmp");
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
         compiledPattern.IsNegated.Should().BeFalse();
         compiledPattern.DirectoryOnly.Should().BeFalse();
         // Should produce the segments: "obj", "**", "*.tmp"
-        TestAssertEx.HasCount(compiledPattern.Segments, 3);
+        compiledPattern.Segments.Should().HaveCount(3);
     }
 
     /// <summary>
@@ -112,9 +112,9 @@ public class GitIgnorePatternCompilerTests {
     public void DoubleStar_ShouldProduceRecursiveToken() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "**/test");
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
 
-        TestAssertEx.ContainsSingle(compiledPattern.Segments[0], static t => t is RecursiveWildcardToken);
+        compiledPattern.Segments[0].Should().ContainSingle(static t => t is RecursiveWildcardToken);
     }
 }

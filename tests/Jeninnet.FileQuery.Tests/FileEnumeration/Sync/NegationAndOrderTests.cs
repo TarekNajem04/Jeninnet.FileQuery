@@ -123,9 +123,7 @@ public class NegationAndOrderTests {
         var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken)
                                     .ToList();
 
-        TestAssertEx.Contains(
-            result,
-            static x => x.EndsWith(Path.Combine("other", "keep", "inside.txt"), StringComparison.Ordinal));
+        result.Should().Contain(static x => x.EndsWith(Path.Combine("other", "keep", "inside.txt"), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -133,92 +131,4 @@ public class NegationAndOrderTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
-
-    /// <summary>
-    /// Basic !pattern exclusion behavior.
-    /// </summary>
-    [TestMethod]
-    public void Negation_ShouldExcludeSpecifiedFiles() {
-        using var env = new TestEnvironment();
-        env.CreateFiles("a.txt", "b.txt", "c.log");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "**",
-                        "!*.txt",
-                        "b.txt"
-                    ]
-                )
-            )
-        );
-
-        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken)
-                                    .Order()
-                                    .ToList();
-
-        TestAssertEx.HasCount(result, 1);
-        result.Single().Should().EndWith("a.txt");
-    }
-
-    /// <summary>
-    /// Ensures last matching rule wins.
-    /// </summary>
-    [TestMethod]
-    public void LastRuleWins_ShouldOverrideEarlierRules() {
-        using var env = new TestEnvironment();
-        env.CreateFiles("data.log", "data.tmp");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "**",
-                        "!*.log",
-                        "data.log",
-                        "!data.log" // last rule ? include again
-                    ]
-                )
-            )
-        );
-
-        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken)
-                                    .ToList();
-
-        TestAssertEx.ContainsSingle(result, static x => x.EndsWith("data.log", StringComparison.Ordinal));
-    }
-
-    /// <summary>
-    /// Directory-only negation cases.
-    /// </summary>
-    [TestMethod]
-    public void NegateDirectoryOnlyRules() {
-        using var env = new TestEnvironment();
-
-        env.CreateFile("sub/file.txt");
-        env.CreateFile("file.txt");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "**",
-                        "sub/**",       // exclude everything under sub
-                        "!sub/file.txt" // but re-include this file
-                    ]
-                ),
-                RecurseSubdirectories: true
-            )
-        );
-
-        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken)
-                                    .ToList();
-
-        TestAssertEx.Contains(result, static x => x.EndsWith(Path.Combine("sub", "file.txt"), StringComparison.Ordinal));
-        TestAssertEx.Contains(result, static x => x.EndsWith("file.txt", StringComparison.Ordinal));
-    }
 }

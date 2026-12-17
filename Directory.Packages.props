@@ -17,6 +17,8 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
+        <!-- Held at 17.14.28: v18 breaks MSTest discovery for the net10.0 Build.Tests host
+         (verified 2026-12-17; net11.0 passes). Revisit when the test host/MSBuild combo is fixed. -->
     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="17.14.28" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />

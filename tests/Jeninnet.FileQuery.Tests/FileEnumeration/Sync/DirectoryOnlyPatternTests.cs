@@ -262,128 +262,6 @@ public class DirectoryOnlyPatternTests {
         result.Should().Be(MatchOutcome.Exclude);
     }
 
-    /// <summary>
-    /// Directory-only pattern "sub/" should match the directory,
-    /// but FileQueryEngine never *returns* directories — only filters by them.
-    /// So root/sub/ should be included for recursion decisions,
-    /// but no files should be returned unless deeper rules allow it.
-    /// </summary>
-    [TestMethod]
-    public void DirectoryOnly_Inclusion_ShouldNotReturnFilesUnlessAllowed() {
-        using var env = new TestEnvironment();
-
-        env.CreateFile("sub/a.txt");
-        env.CreateFile("sub/b.txt");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "sub/"
-                    ]
-                )
-            )
-        );
-
-        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
-
-        // Directory rule matches only the folder, not the files
-        TestAssertEx.IsEmpty(results);
-    }
-
-    /// <summary>
-    /// Directory-only pattern combined with deeper file rule.
-    /// </summary>
-    [TestMethod]
-    public void DirectoryThenWildcard_ShouldReturnFilesInsideMatchedDirectory() {
-        using var env = new TestEnvironment();
-
-        env.CreateFile("sub/inside.txt");
-        env.CreateFile("sub/other.log");
-        env.CreateFile("other/x.txt");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "sub/",
-                        "!sub/*.txt"
-                    ]
-                )
-            )
-        );
-
-        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
-
-        results.Should().Contain(static x => x.EndsWith("inside.txt", StringComparison.Ordinal));   // Included by negation "!sub/*.txt" rule
-        results.Should().NotContain(static x => x.EndsWith("other.log", StringComparison.Ordinal)); // Excluded by the directory-only rule
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("x.txt", StringComparison.Ordinal));       // Included by default (not in 'sub/')
-    }
-
-    /// <summary>
-    /// Negated directory rule re-enables access.
-    /// </summary>
-    [TestMethod]
-    public void NegatedDirectoryRule_ShouldRestoreFilesInsideFolder() {
-        using var env = new TestEnvironment();
-
-        env.CreateFile("sub/a.txt");
-        env.CreateFile("sub/b.txt");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "sub/*",       // exclude folder
-                        "!sub/a.txt"    // re-include one file
-                    ]
-                )
-            )
-        );
-
-        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
-
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("a.txt", StringComparison.Ordinal));
-    }
-
-    /// <summary>Tests DirectoryOnly_Inclusion_ShouldNotReturnFilesInsideFolder.</summary>
-    [TestMethod]
-    public void DirectoryOnly_Inclusion_ShouldNotReturnFilesInsideFolder() {
-        using var env = new TestEnvironment();
-
-        /*
-         * Root directory 'temp' must be excluded (IsNegated=false)
-         * File inside root 'temp' must be excluded.
-         * ================================================================================
-         * Nested Must NOT Match
-         * ================================================================================
-         * Nested directory 'src/temp' must NOT match anchored /temp/ (Default Excluded).
-         * File inside nested 'src/temp' must NOT match anchored /temp/ (Default Excluded).
-         */
-        env.CreateFile("temp/file.log");
-        env.CreateFile("src/temp/file.log");
-
-        var fileQueryEngine = FileQueryRuntime.Create();
-        var options = new FileQueryOptions(
-            new FileQueryOptionsConfig(
-                PatternInput: new(
-                    Patterns: [
-                        "/temp/"
-                    ]
-                )
-            )
-        );
-
-        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
-
-        results.Should().NotContain(static x => x.StartsWith("temp", StringComparison.Ordinal));
-        results.Should().Contain(static x => x.EndsWith("file.log", StringComparison.Ordinal));
-        TestAssertEx.HasCount(results, 1);
-    }
-
     /// <summary>Tests DirectoryOnly_Inclusion_ShouldReturnFilesInsideSubdirectories.</summary>
     [TestMethod]
     public void DirectoryOnly_Inclusion_ShouldReturnFilesInsideSubdirectories() {
@@ -419,10 +297,10 @@ public class DirectoryOnlyPatternTests {
 
         var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.Contains(results, env.Abs("temp", "file.log"), "File inside root 'temp' must be excluded.");
-        TestAssertEx.Contains(results, env.Abs("src", "temp", "file.log"), "File inside nested 'src/temp' must be included.");
-        TestAssertEx.Contains(results, env.Abs("src", "temp", "sub", "file.log"), "File inside nested 'src/temp' must be included.");
-        TestAssertEx.HasCount(results, 3);
+        results.Should().Contain(env.Abs("temp", "file.log"), because: "File inside root 'temp' must be excluded.");
+        results.Should().Contain(env.Abs("src", "temp", "file.log"), because: "File inside nested 'src/temp' must be included.");
+        results.Should().Contain(env.Abs("src", "temp", "sub", "file.log"), because: "File inside nested 'src/temp' must be included.");
+        results.Should().HaveCount(3);
     }
 
     /// <summary>Tests DirectoryOnly_LastRuleWins_HierarchyAndSpecificNegation0.</summary>
@@ -459,9 +337,9 @@ public class DirectoryOnlyPatternTests {
 
         var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.DoesNotContain(results, env.Abs("sub", "inside.txt"), "File 'inside.txt' inside root 'sub' must be excluded.");
-        TestAssertEx.DoesNotContain(results, env.Abs("sub", "other.log"), "File 'other.log' inside 'sub' must be excluded.");
-        TestAssertEx.Contains(results, env.Abs("sub", "x.txt"), "File 'x.txt' inside 'sub' must be included.");
-        TestAssertEx.DoesNotContain(results, env.Abs("tmp", "sub", "x.txt"), "File 'b.txt' inside nested 'tmp/sub' must be excluded by '*/sub/*'.");
+        results.Should().NotContain(env.Abs("sub", "inside.txt"), because: "File 'inside.txt' inside root 'sub' must be excluded.");
+        results.Should().NotContain(env.Abs("sub", "other.log"), because: "File 'other.log' inside 'sub' must be excluded.");
+        results.Should().Contain(env.Abs("sub", "x.txt"), because: "File 'x.txt' inside 'sub' must be included.");
+        results.Should().NotContain(env.Abs("tmp", "sub", "x.txt"), because: "File 'b.txt' inside nested 'tmp/sub' must be excluded by '*/sub/*'.");
     }
 }

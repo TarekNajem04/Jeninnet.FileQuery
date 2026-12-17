@@ -41,7 +41,7 @@ public class EnumerateFilesAsync_StressAndEdgeCaseTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 200);
+        results.Should().HaveCount(200);
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ public class EnumerateFilesAsync_StressAndEdgeCaseTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // "folder" alone = match file/directory named "folder" (not its children)
-        TestAssertEx.IsEmpty(results);
+        results.Should().BeEmpty();
     }
 
     /// <summary>

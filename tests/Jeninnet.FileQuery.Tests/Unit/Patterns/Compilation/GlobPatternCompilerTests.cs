@@ -42,10 +42,10 @@ public class GlobPatternCompilerTests {
     public void SingleStar_ShouldProduceWildcardToken() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Glob, "*.cs");
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
 
-        TestAssertEx.ContainsSingle(compiledPattern.Segments[0], static x => x is WildcardToken);
+        compiledPattern.Segments[0].Should().ContainSingle(static x => x is WildcardToken);
     }
 
     /// <summary>Tests DoubleStar_ShouldProduceRecursiveWildcardToken.</summary>
@@ -53,9 +53,9 @@ public class GlobPatternCompilerTests {
     public void DoubleStar_ShouldProduceRecursiveWildcardToken() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Glob, "**/*.cs");
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
 
-        TestAssertEx.ContainsSingle(compiledPattern.Segments[0], static x => x is RecursiveWildcardToken);
+        compiledPattern.Segments[0].Should().ContainSingle(static x => x is RecursiveWildcardToken);
     }
 }

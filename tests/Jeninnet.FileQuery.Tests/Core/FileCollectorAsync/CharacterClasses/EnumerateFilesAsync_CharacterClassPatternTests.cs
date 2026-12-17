@@ -38,11 +38,11 @@ public class EnumerateFilesAsync_CharacterClassPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
-        TestAssertEx.Contains(results, static x => x.EndsWith("a.txt", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.EndsWith("b.txt", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.EndsWith("c.txt", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.EndsWith("d.txt", StringComparison.Ordinal));
+        results.Should().HaveCount(3);
+        results.Should().Contain(static x => x.EndsWith("a.txt", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.EndsWith("b.txt", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.EndsWith("c.txt", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.EndsWith("d.txt", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public class EnumerateFilesAsync_CharacterClassPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>
@@ -94,9 +94,9 @@ public class EnumerateFilesAsync_CharacterClassPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.DoesNotContain(results, static x => x.EndsWith("apple.txt", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.EndsWith("banana.txt", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.EndsWith("cherry.txt", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.EndsWith("apple.txt", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.EndsWith("banana.txt", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.EndsWith("cherry.txt", StringComparison.Ordinal));
     }
 
     /// <summary>

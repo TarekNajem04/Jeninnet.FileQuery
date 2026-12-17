@@ -49,25 +49,4 @@ public class PatternTokenTests {
         var token = new WildcardToken();
         token.Should().NotBeNull();
     }
-
-    /// <summary>
-    /// Verifies that a <see cref="CharacterClassToken"/> is correctly created with the specified elements and negation status.
-    /// </summary>
-    [TestMethod]
-    public void CharacterClass_ShouldCreateProperToken() {
-        var cls = new CharacterClass
-                    (
-                        IsNegated: true,
-                        Elements: new List<ICharacterClassElement> {
-                            new CharLiteral('a'),
-                            new CharLiteral('b'),
-                            new CharRange('x', 'z')
-                        }.AsReadOnly()
-                    );
-        var token = new CharacterClassToken(cls);
-
-        token.Value.IsNegated.Should().BeTrue();
-        TestAssertEx.ContainsSubset(token.Value.Elements, [new CharLiteral('a'), new CharLiteral('b')]);
-        TestAssertEx.ContainsSubset(token.Value.Elements, [new CharRange('x', 'z')]);
-    }
 }

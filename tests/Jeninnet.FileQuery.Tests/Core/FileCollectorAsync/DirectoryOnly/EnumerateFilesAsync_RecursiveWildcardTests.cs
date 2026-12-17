@@ -44,7 +44,7 @@ public class EnumerateFilesAsync_RecursiveWildcardTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public class EnumerateFilesAsync_RecursiveWildcardTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 2);
+        results.Should().HaveCount(2);
     }
 
     /// <summary>

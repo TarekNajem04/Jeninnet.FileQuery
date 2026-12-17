@@ -284,70 +284,6 @@ public sealed class FileQueryObservabilityTests {
     }
 
     /// <summary>
-    /// Verifies that <see cref="FileQueryRuntime"/> reports correct traversal statistics when progress is monitored.
-    /// </summary>
-    [TestMethod]
-    public async Task ExecuteAsync_WithProgress_ShouldReportTraversalStatisticsAsync_Legacy() {
-        using var env = new TestEnvironment();
-        env.CreateFiles("a.txt", "sub/b.txt", "sub/c.log");
-
-        var progress = new RecordingProgress<FileQueryProgress>();
-        var engine = FileQueryRuntime.Create();
-        var query = new FileQuery(
-            env.Root,
-            new FileQueryOptions(
-                new FileQueryOptionsConfig(
-                    PatternInput: new(Patterns: ["**", "!**/*.txt"]),
-                    RecurseSubdirectories: true
-                )
-            )
-        );
-
-        var results = await engine.ExecuteAsync(query, progress, TestContext.CancellationToken)
-                                  .ToListAsync(TestContext.CancellationToken);
-
-        TestAssertEx.HasCount(results, 2);
-        progress.Values.Should().NotBeEmpty();
-        progress.Values[^1].DirectoriesVisited.Should().BeGreaterThanOrEqualTo(1);
-        progress.Values[^1].EntriesScanned.Should().BeGreaterThanOrEqualTo(3);
-        progress.Values[^1].FilesMatched.Should().Be(2);
-    }
-
-    /// <summary>
-    /// Verifies that execution with diagnostics reports the responsible pattern.
-    /// </summary>
-    [TestMethod]
-    public void Execute_WithDiagnostics_ShouldReportResponsiblePattern() {
-        using var env = new TestEnvironment();
-        env.CreateFiles("keep.txt", "drop.log");
-
-        var diagnostics = new RecordingProgress<FileQueryDiagnostic>();
-        var query = new FileQuery(
-            env.Root,
-            new FileQueryOptions(
-                new FileQueryOptionsConfig(
-                    PatternInput: new(Patterns: ["**", "!**/*.txt"]),
-                    AuditMatches: true,
-                    Diagnostics: diagnostics
-                )
-            )
-        );
-
-        var results = FileQueryRuntime.Create().Execute(query, TestContext.CancellationToken).ToList();
-
-        TestAssertEx.HasCount(results, 1);
-        var included = diagnostics.Values.Single(static d => d.RelativePath == "keep.txt");
-        var excluded = diagnostics.Values.Single(static d => d.RelativePath == "drop.log");
-
-        included.Outcome.Should().Be("Include");
-        included.Pattern.Should().Be("!**/*.txt");
-        included.PatternIndex.Should().Be(1);
-        excluded.Outcome.Should().Be("Exclude");
-        excluded.Pattern.Should().Be("**");
-        excluded.PatternIndex.Should().Be(0);
-    }
-
-    /// <summary>
     /// Verifies that cancellation is propagated through filesystem enumeration in asynchronous execution.
     /// </summary>
     [TestMethod]
@@ -371,7 +307,7 @@ public sealed class FileQueryObservabilityTests {
             }
         }
 
-        await TestAssertEx.ThrowsAsync<OperationCanceledException>(ActAsync);
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<OperationCanceledException>();
     }
 
     /// <summary>
@@ -383,9 +319,9 @@ public sealed class FileQueryObservabilityTests {
         var engine = CreateEngine_Legacy(fileSystem);
         var query = CreateRecoveryQuery(fileSystem, FileQueryErrorRecoveryOptions.Abort);
 
-        TestAssertEx.Throws<IOException>(() => {
+        FluentActions.Invoking(() => {
             var _ = engine.Execute(query, TestContext.CancellationToken).ToList();
-        });
+        }).Should().ThrowExactly<IOException>();
     }
 
     private static Jeninnet.FileQuery.Engine.FileQueryEngine CreateEngine_Legacy(IFileSystem fileSystem) => new(

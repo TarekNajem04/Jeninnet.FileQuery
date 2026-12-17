@@ -85,8 +85,8 @@ public sealed class Phase2CoverageDeepDiveTests {
     [TestMethod]
     public void TraversalFrontier_EmptyPopDequeue_ShouldThrow() {
         using var frontier = new TraversalFrontier();
-        TestAssertEx.Throws<InvalidOperationException>(() => frontier.Pop());
-        TestAssertEx.Throws<InvalidOperationException>(() => frontier.Dequeue());
+        FluentActions.Invoking(() => frontier.Pop()).Should().ThrowExactly<InvalidOperationException>();
+        FluentActions.Invoking(() => frontier.Dequeue()).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>
@@ -202,7 +202,7 @@ public sealed class Phase2CoverageDeepDiveTests {
         var builder = FileQueryBuilder.From(env.Root).UsingGlob();
 
         // Adding GitIgnore to a Glob-specific builder should throw
-        TestAssertEx.Throws<InvalidOperationException>(() => builder.Where(PatternKind.GitIgnore, ["/out/"]));
+        FluentActions.Invoking(() => builder.Where(PatternKind.GitIgnore, ["/out/"])).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>
@@ -265,7 +265,7 @@ public sealed class Phase2CoverageDeepDiveTests {
     public void FileQueryBuilder_Build_ShouldThrowOnMissingRoot() {
         using var env = new TestEnvironment();
         var builder = new FileQueryBuilder("   ", FileSystem.Instance);
-        TestAssertEx.Throws<InvalidOperationException>(() => builder.Build());
+        FluentActions.Invoking(() => builder.Build()).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>

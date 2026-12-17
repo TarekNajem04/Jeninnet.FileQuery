@@ -42,8 +42,8 @@ public class EnumerateFilesAsync_AnchoredAndMixedPatternTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // Must include only root.txt at top-level
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("root.txt", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("sub/root.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.EndsWith("root.txt", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("sub/root.txt", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -76,12 +76,12 @@ public class EnumerateFilesAsync_AnchoredAndMixedPatternTests {
         var fileQueryEngine = FileQueryRuntime.Create();
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
-        TestAssertEx.HasCount(results, 3);
-        TestAssertEx.Contains(results, static x => x.Contains("abc1", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.Contains("abc9", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.Contains("axcZZ", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("axxc12", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.EndsWith("not.txt", StringComparison.Ordinal));
+        results.Should().HaveCount(3);
+        results.Should().Contain(static x => x.Contains("abc1", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.Contains("abc9", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.Contains("axcZZ", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("axxc12", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.EndsWith("not.txt", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public class EnumerateFilesAsync_AnchoredAndMixedPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
         var expected = Path.Combine("top", "file.txt");
-        TestAssertEx.ContainsSingle(results, x => x.EndsWith(expected, StringComparison.Ordinal));
+        results.Should().ContainSingle(x => x.EndsWith(expected, StringComparison.Ordinal));
     }
 
     /// <summary>

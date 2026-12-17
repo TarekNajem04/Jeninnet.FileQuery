@@ -104,13 +104,10 @@ public sealed class FileQueryObservabilityDeepTests {
     /// </summary>
     [TestMethod]
     public void FileQueryErrorRecoveryOptions_Validation_ShouldThrowWhenNegativeRetryAttempts() =>
-        TestAssertEx.Throws<ArgumentOutOfRangeException>(
-            static () => {
-                var options = new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1);
-                options.Validate();
-            }
-
-        );
+        FluentActions.Invoking(static () => {
+            var options = new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1);
+            options.Validate();
+        }).Should().ThrowExactly<ArgumentOutOfRangeException>();
 
     /// <summary>
     /// Verifies that <see cref="FileQueryOptions"/> validation propagates error recovery validation.
@@ -124,6 +121,6 @@ public sealed class FileQueryObservabilityDeepTests {
             )
         );
 
-        TestAssertEx.Throws<ArgumentOutOfRangeException>(options.Validate);
+        FluentActions.Invoking(options.Validate).Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 }

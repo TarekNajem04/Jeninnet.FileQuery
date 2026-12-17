@@ -305,7 +305,7 @@ By using the [`IFileSystem`](./src/Jeninnet.FileQuery/IO/IFileSystem.cs) interfa
 
 ## 📋 Project Status
 
-**Current release: v2.0.0** — This major release adds entry metadata and filters, directory results, `.gitignore` ingestion, the `IFileProvider` adapter, multiple roots, synchronous cancellation/progress, brace expansion, the global tool, the VS Code extension, the Tooling/Build/Analyzers packages, and OpenTelemetry instrumentation. The `IFileQueryEngine` contract, regex-timeout exception, and character-class case folding are breaking changes; see the [Migration Guide](./Migration.md#upgrading-to-v200).
+**Current release: v2.1.0 (in preparation)** — This release adds the .NET 11 targets, watch mode, repository-aware queries (`FromRepository`/`--repo`), the `doctor` diagnostics command, `WithSafeDefaults`/`--safe` and standard-excludes presets, result materialization (`CopyTo`/`CopyToAsync` with optional timestamp preservation), reusable `--config` query profiles, traversal safety budgets, and aggregated pattern validation. It is a minor release: no public API was removed (four types are newly `[Obsolete]` for the next major); see the [Migration Guide](./Migration.md#upgrading-to-v210). The previous major, v2.0.0, added entry metadata and filters, directory results, `.gitignore` ingestion, the `IFileProvider` adapter, multiple roots, synchronous cancellation/progress, brace expansion, the global tool, the VS Code extension, the Tooling/Build/Analyzers packages, and OpenTelemetry instrumentation; its breaking changes are documented in the [Migration Guide](./Migration.md#upgrading-to-v200).
 
 The v1.5.0 performance cycle was validated against a reproducible **1,000,000-file / 4,096-directory** dataset and included:
 

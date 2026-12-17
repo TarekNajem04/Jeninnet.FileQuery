@@ -341,7 +341,7 @@ public class GitIgnoreMatcherTests {
         static void act() => Compile(patterns: ["/"]);
 
         // Assert
-        var exception = TestAssertEx.Throws<PatternException>(act);
+        var exception = FluentActions.Invoking(act).Should().ThrowExactly<PatternException>().Which;
         exception.Message.Should().Contain("bare '/' is not a valid pattern");
     }
 }

@@ -2,7 +2,7 @@
     "name": "jeninnet-filequery",
     "displayName": "Jeninnet FileQuery",
     "description": "Test Jeninnet.FileQuery patterns against your workspace and see why each file matches or fails.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "jeninnet",
     "license": "MIT",
     "icon": "icon.png",

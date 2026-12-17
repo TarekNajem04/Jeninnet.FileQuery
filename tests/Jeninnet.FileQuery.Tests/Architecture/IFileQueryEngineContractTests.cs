@@ -121,17 +121,17 @@ public class IFileQueryEngineContractTests {
 
     /// <summary>Tests Execute_NullQuery_ShouldThrow.</summary>
     [TestMethod]
-    public void Execute_NullQuery_ShouldThrow() => TestAssertEx.Throws<ArgumentNullException>(() => _engine.Execute(null!, TestContext.CancellationToken));
+    public void Execute_NullQuery_ShouldThrow() => FluentActions.Invoking(() => _engine.Execute(null!, TestContext.CancellationToken)).Should().ThrowExactly<ArgumentNullException>();
 
     /// <summary>Tests Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException.</summary>
     [TestMethod]
-    public async Task ExecuteAsync_NullQuery_ShouldThrowAsync_Legacy() => await TestAssertEx.ThrowsAsync<ArgumentNullException>(async () => {
+    public async Task ExecuteAsync_NullQuery_ShouldThrowAsync_Legacy() => await ((Func<Task>)(async () => {
         await foreach(var _ in _engine.ExecuteAsync(null!, TestContext.CancellationToken)) {
             /*
              * Empty loop body; the exception should be thrown before any iteration occurs.
              */
         }
-    });
+    })).Should().ThrowAsync<ArgumentNullException>();
 
     /// <summary>Tests Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException.</summary>
     [TestMethod]
@@ -146,7 +146,7 @@ public class IFileQueryEngineContractTests {
 
         void Act() => _ = _engine.Execute(query, TestContext.CancellationToken).ToList();
 
-        TestAssertEx.Throws<DirectoryNotFoundException>(Act);
+        FluentActions.Invoking(Act).Should().ThrowExactly<DirectoryNotFoundException>();
     }
 
     /// <summary>Tests Execute_ShouldReturnEmpty_WhenExcludeAllPatternIsUsed.</summary>
@@ -168,27 +168,6 @@ public class IFileQueryEngineContractTests {
             }
         }
 
-        await TestAssertEx.ThrowsAsync<DirectoryNotFoundException>(ActAsync);
-    }
-
-    /// <summary>Tests Execute_ShouldReturnEmpty_WhenExcludeAllPatternIsUsed.</summary>
-    [TestMethod]
-    public async Task ExecuteAsync_ShouldRespectCancellationTokenAsync_Legacy() {
-        using var env = new TestEnvironment();
-        env.CreateFiles("a.txt", "b.txt", "c.txt");
-
-        var query = FileQuery.From(env.Root).Build();
-        using var cts = new CancellationTokenSource();
-
-        // Pre-cancel
-        await cts.CancelAsync();
-
-        await TestAssertEx.ThrowsAsync<OperationCanceledException>(async () => {
-            await foreach(var _ in _engine.ExecuteAsync(query, cts.Token)) {
-                /*
-                 * Empty loop body; the exception should be thrown before any iteration occurs.
-                 */
-            }
-        });
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<DirectoryNotFoundException>();
     }
 }

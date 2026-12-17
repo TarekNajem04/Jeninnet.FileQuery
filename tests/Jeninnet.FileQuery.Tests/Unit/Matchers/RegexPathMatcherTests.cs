@@ -173,7 +173,7 @@ public class RegexPathMatcherTests {
         // Compile the pattern (it will have IsNegated=false because FlatPatternCompiler sets it that way)
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Regex, patternString);
 
-        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var pattern = compiledPatternSets[0];
         // Manually create a compiled pattern with IsNegated=True to test if the Matcher respects it.
         // It shouldn't, as IsIncluded is hardcoded to 'true' in RegexPathMatcher.IsMatch.

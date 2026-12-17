@@ -43,8 +43,8 @@ public class EnumerateFilesAsync_DirectoryOnlyPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("visible.txt", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("secret", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.EndsWith("visible.txt", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("secret", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public class EnumerateFilesAsync_DirectoryOnlyPatternTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // Only the recovered file is expected to be present.
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith(Path.Combine("recover", "file.txt"), StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.EndsWith(Path.Combine("recover", "file.txt"), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -113,8 +113,8 @@ public class EnumerateFilesAsync_DirectoryOnlyPatternTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.ContainsSingle(results, static x => x.EndWithNormalized("visible.txt"));
-        TestAssertEx.HasCount(results, 1);
+        results.Should().ContainSingle(static x => x.EndWithNormalized("visible.txt"));
+        results.Should().HaveCount(1);
     }
 
     /// <summary>

@@ -1,5 +1,27 @@
 # Migration Guide
 
+## Upgrading to v2.1.0
+
+v2.1.0 is a **minor** release: it adds the .NET 11 targets (`net10.0;net11.0`) and new
+features without removing public API. Applications using the fluent builder and named
+arguments usually need no source changes beyond the package version bump.
+
+Notes for upgraders:
+
+- The `FileQueryOptionsConfig` primary constructor gained a trailing optional `Limits`
+  parameter (source-compatible; precompiled positional callers bind to the old
+  constructor/`Deconstruct` signatures and should recompile).
+- `CanonicalPattern`, `CanonicalPatternSet`, `PatternSyntaxException`, and `TokenKind`
+  are `[Obsolete]` as of this release and will be removed in the next major.
+- The Roslyn analyzer gained `JNQ1002` (warning) for direct `SymlinkPolicy.Follow`
+  selections, with a code fix to `FollowWithCycleDetection`.
+- MSBuild pattern validation now runs the full compilation pipeline: patterns that fail
+  invariants or regex compilation (previously caught only at query execution) now fail
+  the build with `JNQ2001`.
+- `FileQueryExport.CopyTo` dry runs no longer create destination directories for
+  directory entries, and an undefined `FileQueryCopyPolicy` value now throws
+  `ArgumentOutOfRangeException` instead of falling through to overwrite behavior.
+
 ## Upgrading to v2.0.0
 
 v2.0.0 is a **major** release because the public `IFileQueryEngine` contract gained members without

@@ -42,7 +42,7 @@ public class EnumerateFilesAsync_CancellationTests {
             }
         }
 
-        await TestAssertEx.ThrowsAsync<OperationCanceledException>(ActAsync);
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<OperationCanceledException>();
     }
 
     /// <summary>
@@ -78,9 +78,9 @@ public class EnumerateFilesAsync_CancellationTests {
             }
         }
 
-        await TestAssertEx.ThrowsAsync<OperationCanceledException>(ActAsync);
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<OperationCanceledException>();
         // Only one item should have been returned
-        TestAssertEx.HasCount(results, 1);
+        results.Should().HaveCount(1);
     }
 
     /// <summary>
@@ -118,7 +118,7 @@ public class EnumerateFilesAsync_CancellationTests {
             }
         }
 
-        await TestAssertEx.ThrowsAsync<OperationCanceledException>(ActAsync);
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<OperationCanceledException>();
         count.Should().Be(1);
     }
 

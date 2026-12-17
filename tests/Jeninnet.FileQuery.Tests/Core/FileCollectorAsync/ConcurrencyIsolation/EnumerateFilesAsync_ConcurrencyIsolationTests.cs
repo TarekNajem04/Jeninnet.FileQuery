@@ -58,7 +58,7 @@ public class EnumerateFilesAsync_ConcurrencyIsolationTests {
 
         // All three result sets must contain the *same 4 files*
         foreach(var result in bag) {
-            TestAssertEx.HasCount(result, 4);
+            result.Should().HaveCount(4);
             result.Should().Contain(x => x.EndsWith("x1.txt", StringComparison.Ordinal));
             result.Should().Contain(x => x.EndsWith("x2.txt", StringComparison.Ordinal));
             result.Should().Contain(x => x.EndsWith(Path.Combine("sub", "deep", "z1.txt"), StringComparison.Ordinal));
@@ -115,9 +115,9 @@ public class EnumerateFilesAsync_ConcurrencyIsolationTests {
 
         var (txt, log, md) = (await txtTask, await logTask, await mdTask);
 
-        TestAssertEx.ContainsSingle(txt, x => x.EndsWith("a.txt", StringComparison.Ordinal));
-        TestAssertEx.ContainsSingle(log, x => x.EndsWith("b.log", StringComparison.Ordinal));
-        TestAssertEx.ContainsSingle(md, x => x.EndsWith("c.md", StringComparison.Ordinal));
+        txt.Should().ContainSingle(x => x.EndsWith("a.txt", StringComparison.Ordinal));
+        log.Should().ContainSingle(x => x.EndsWith("b.log", StringComparison.Ordinal));
+        md.Should().ContainSingle(x => x.EndsWith("c.md", StringComparison.Ordinal));
         // Local function for clarity
         async Task<List<string>> CollectAsync(FileQueryOptions options) =>
             await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)

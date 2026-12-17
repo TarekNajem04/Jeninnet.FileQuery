@@ -139,7 +139,7 @@ public class PatternMergingTests {
 
         // Act
         var result = PatternsMerger.Merge(options.PatternInput);
-        // Exception behavior is covered by TestAssertEx.Throws.
+        // Exception behavior is covered by the exception assertions.
         result[PatternKind.Glob].Add("new_item");
 
         // Assert

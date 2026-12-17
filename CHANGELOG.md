@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2.1.0
+## [2.1.0] - Unreleased
 
 ### Added
 
@@ -41,6 +41,38 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   allowed, case-insensitive keys, unknown keys fail); CLI-overrides-file precedence;
   trim-safe binding for AOT; safe to commit (settings only). See
   `docs/guides/query-profiles.md`.
+- **Result materialization, async + timestamps**: new `FileQueryExport.CopyToAsync`
+  overloads mirror `CopyTo` without blocking async hosts; opt-in
+  `FileQueryCopyOptions.PreserveTimestamps` (and CLI `--preserve-timestamps`) keeps source
+  modification times on copied files and recreated directories. See
+  `docs/guides/exporting-results.md`.
+- **Traversal safety budgets**: opt-in `FileQueryBuilder.WithLimits(new FileQueryLimits(...))`
+  bounds entries examined, matched bytes, and duration; exceeding a budget throws
+  `FileQueryLimitExceededException` (with `Kind`) instead of truncating silently. CLI flags
+  `--max-entries`/`--max-bytes`/`--max-duration-seconds` (and profile keys); `doctor`
+  reports `limit-exceeded`. See `docs/runtime/traversal-model.md`.
+- **Aggregated pattern validation**: `PatternPipeline.ValidateAll` and
+  `PatternInspector.ValidateAll` collect every pattern failure (position/segment/reason)
+  in one pass; `doctor` lists all invalid patterns and the MSBuild task reports one
+  `JNQ2001` per malformed pattern based on full compilation. Execution still fails fast.
+
+### Changed
+
+- **Analyzer guardrail `JNQ1002`**: direct `SymlinkPolicy.Follow` selections now warn at
+  design time (with a code fix to `FollowWithCycleDetection`); `JNQ1001` structural rules
+  now mirror the engine exactly (regex `r:` exemption and brace pairing included).
+- **Obsolete public types**: `CanonicalPattern`, `CanonicalPatternSet`,
+  `PatternSyntaxException`, and `TokenKind` are marked `[Obsolete]` for removal in the
+  next major; internal dead scaffolding behind them was removed.
+- **`FileQueryOptionsConfig` constructor** gained a trailing optional `Limits` parameter
+  (source-compatible; precompiled positional callers should recompile).
+- **`CopyTo` dry runs are fully write-free** (directory entries no longer create
+  destination directories), and an undefined `FileQueryCopyPolicy` value now throws
+  `ArgumentOutOfRangeException` instead of falling through to overwrite behavior.
+- **`doctor` diagnostics expanded**: change-baseline options on the command line,
+  worktree-aware `info/exclude`/config resolution, effective global-excludes display,
+  standard-excludes reporting, budget-bounded nested scan, and a `warnings:` line for
+  unreadable ignore sources and invalid dropped rules.
 
 ## [2.0.0] - 2026-11-02
 

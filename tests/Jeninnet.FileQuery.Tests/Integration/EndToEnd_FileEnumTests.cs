@@ -34,11 +34,10 @@ public class EndToEnd_FileEnumTests {
 
         var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.AreEquivalent(result, [
+        result.Should().BeEquivalentTo(
             env.Abs("b.cs"),
             env.Abs("src", "main.cs"),
-            env.Abs("src", "util", "helpers.cs")
-        ]);
+            env.Abs("src", "util", "helpers.cs"));
     }
 
     /// <summary>Tests ShouldRespect_IgnoreDirectories.</summary>
@@ -75,13 +74,12 @@ public class EndToEnd_FileEnumTests {
             .Select(PathUtilities.Normalize)
             .ToList();
 
-        TestAssertEx.AreEquivalent(result, [
+        result.Should().BeEquivalentTo(
             PathUtilities.Normalize(env.Abs("b.cs")),
             PathUtilities.Normalize(env.Abs("src", "main.cs")),
-            PathUtilities.Normalize(env.Abs("src", "util", "helpers.cs"))
-        ]);
-        TestAssertEx.DoesNotContain(result, static x => x.Contains("/bin/", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(result, static x => x.Contains("/obj/", StringComparison.Ordinal));
+            PathUtilities.Normalize(env.Abs("src", "util", "helpers.cs")));
+        result.Should().NotContain(static x => x.Contains("/bin/", StringComparison.Ordinal));
+        result.Should().NotContain(static x => x.Contains("/obj/", StringComparison.Ordinal));
     }
 
     /// <summary>Tests Complex_GitIgnoreScenario.</summary>
@@ -113,12 +111,12 @@ public class EndToEnd_FileEnumTests {
 , TestContext.CancellationToken)
             .ToList();
 
-        TestAssertEx.Contains(result, env.Abs("b.cs"));
-        TestAssertEx.Contains(result, env.Abs("src", "main.cs"));
-        TestAssertEx.DoesNotContain(result, static x => x.EndsWith("helpers.cs", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(result, static x => x.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(result, static x => x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
-        TestAssertEx.HasCount(result, 2);
+        result.Should().Contain(env.Abs("b.cs"));
+        result.Should().Contain(env.Abs("src", "main.cs"));
+        result.Should().NotContain(static x => x.EndsWith("helpers.cs", StringComparison.Ordinal));
+        result.Should().NotContain(static x => x.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+        result.Should().NotContain(static x => x.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+        result.Should().HaveCount(2);
     }
 
     /// <summary>Tests ShouldLimit_Depth.</summary>
@@ -150,7 +148,7 @@ public class EndToEnd_FileEnumTests {
             .Select(PathUtilities.Normalize)
             .ToList();
 
-        TestAssertEx.AreEquivalent(result, [PathUtilities.Normalize(env.Abs("b.cs"))]);
+        result.Should().BeEquivalentTo(PathUtilities.Normalize(env.Abs("b.cs")));
     }
 
     /// <summary>Tests DoubleStar_ShouldMatchNested.</summary>
@@ -181,7 +179,7 @@ public class EndToEnd_FileEnumTests {
             .Select(PathUtilities.Normalize)
             .ToList();
 
-        TestAssertEx.AreEquivalent(result, [PathUtilities.Normalize(env.Abs("a.txt"))]);
+        result.Should().BeEquivalentTo(PathUtilities.Normalize(env.Abs("a.txt")));
     }
 
     /// <summary>Tests DirectoryOnlyPattern_ShouldExcludeFilesCorrectly.</summary>
@@ -206,8 +204,8 @@ public class EndToEnd_FileEnumTests {
 
         var result = FileQueryRuntime.Create().Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.DoesNotContain(result, static x => x.Contains($"{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}util{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
-        TestAssertEx.Contains(result, env.Abs("src", "main.cs"));
+        result.Should().NotContain(static x => x.Contains($"{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}util{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+        result.Should().Contain(env.Abs("src", "main.cs"));
     }
 
     /// <summary>Tests CaseSensitivity_ShouldFollow_Options.</summary>
@@ -242,9 +240,9 @@ public class EndToEnd_FileEnumTests {
         var insensitiveResult = fileQueryEngine.Execute(new(env.Root, insensitiveOptions), TestContext.CancellationToken).ToList();
         var sensitiveResult = fileQueryEngine.Execute(new(env.Root, sensitiveOptions), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(insensitiveResult, 2);
-        TestAssertEx.HasCount(sensitiveResult, 1);
-        TestAssertEx.Contains(sensitiveResult, env.Abs("a.txt"));
+        insensitiveResult.Should().HaveCount(2);
+        sensitiveResult.Should().HaveCount(1);
+        sensitiveResult.Should().Contain(env.Abs("a.txt"));
     }
 
     /// <summary>

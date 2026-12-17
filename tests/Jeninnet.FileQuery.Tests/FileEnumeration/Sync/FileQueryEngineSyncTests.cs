@@ -151,9 +151,9 @@ public class FileQueryEngineSyncTests {
                                         .ToList()
                                         ;
 
-            TestAssertEx.HasCount(files, 2);
-            TestAssertEx.Contains(files, Path.Combine(tempDir, "file1.txt"));
-            TestAssertEx.Contains(files, Path.Combine(tempDir, "file2.txt"));
+            files.Should().HaveCount(2);
+            files.Should().Contain(Path.Combine(tempDir, "file1.txt"));
+            files.Should().Contain(Path.Combine(tempDir, "file2.txt"));
         }
         finally {
             Directory.Delete(tempDir, true);
@@ -186,9 +186,9 @@ public class FileQueryEngineSyncTests {
 
             var files = _fileQueryEngine.Execute(new(tempDir, options), TestContext.CancellationToken).ToList();
 
-            TestAssertEx.HasCount(files, 2);
-            TestAssertEx.Contains(files, Path.Combine(tempDir, "file1.txt"));
-            TestAssertEx.Contains(files, Path.Combine(tempDir, "file2.txt"));
+            files.Should().HaveCount(2);
+            files.Should().Contain(Path.Combine(tempDir, "file1.txt"));
+            files.Should().Contain(Path.Combine(tempDir, "file2.txt"));
         }
         finally {
             Directory.Delete(tempDir, true);
@@ -225,8 +225,8 @@ public class FileQueryEngineSyncTests {
                                         .Select(PathUtilities.Normalize)
                                         .ToList();
 
-            TestAssertEx.ContainsSingle(files);
-            TestAssertEx.Contains(files, PathUtilities.Normalize(Path.Combine(tempDir, "root.txt")));
+            files.Should().ContainSingle();
+            files.Should().Contain(PathUtilities.Normalize(Path.Combine(tempDir, "root.txt")));
         }
         finally {
             Directory.Delete(tempDir, true);

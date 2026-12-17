@@ -65,8 +65,8 @@ public class FileCollectorSyncTests_Additional {
         var result = fc.Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
         // only logs directory included ? includes file inside it
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, Path.Combine("logs", "file1.txt"));
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith(Path.Combine("logs", "file1.txt"));
     }
 
     /// <summary>
@@ -94,8 +94,8 @@ public class FileCollectorSyncTests_Additional {
         var fc = FileQueryRuntime.Create();
         var result = fc.Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, Path.Combine("logs", "b.txt"));
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith(Path.Combine("logs", "b.txt"));
     }
 
     /// <summary>
@@ -123,8 +123,8 @@ public class FileCollectorSyncTests_Additional {
         var fc = FileQueryRuntime.Create();
         var result = fc.Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, "a.txt");
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith("a.txt");
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public class FileCollectorSyncTests_Additional {
         var fc = FileQueryRuntime.Create();
         var result = fc.Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(result, 2);
+        result.Should().HaveCount(2);
     }
 
     /// <summary>
@@ -179,8 +179,8 @@ public class FileCollectorSyncTests_Additional {
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, "other.log");
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith("other.log");
     }
 
     /// <summary>
@@ -207,8 +207,8 @@ public class FileCollectorSyncTests_Additional {
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
 
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, Path.Combine("logs", "hidden", "keep.txt"));
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith(Path.Combine("logs", "hidden", "keep.txt"));
     }
 
     /// <summary>
@@ -234,7 +234,7 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        TestAssertEx.HasCount(result, 2);
+        result.Should().HaveCount(2);
     }
 
     /// <summary>
@@ -259,8 +259,8 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        var onlyResult = TestAssertEx.ContainsSingle(result);
-        TestAssertEx.EndsWith(onlyResult, "file1.txt");
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith("file1.txt");
     }
 
     /// <summary>
@@ -287,7 +287,7 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        TestAssertEx.HasCount(result, 3);
+        result.Should().HaveCount(3);
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        TestAssertEx.IsNotEmpty(result);
+        result.Should().NotBeEmpty();
     }
 
     /// <summary>
@@ -334,7 +334,7 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        TestAssertEx.ContainsSingle(result);
+        result.Should().ContainSingle();
     }
 
     /// <summary>
@@ -360,7 +360,7 @@ public class FileCollectorSyncTests_Additional {
         );
 
         var result = FileQueryRuntime.Create().Execute(new(root, opts), TestContext.CancellationToken).ToList();
-        TestAssertEx.IsEmpty(result);
+        result.Should().BeEmpty();
     }
 
     /// <summary>
@@ -392,7 +392,7 @@ public class FileCollectorSyncTests_Additional {
                                            .ToList();
 
         // The returned path MUST use native separators
-        TestAssertEx.Contains(result.Single(), Path.DirectorySeparatorChar.ToString());
+        result.Single().Should().Contain(Path.DirectorySeparatorChar.ToString());
     }
 
     /// <summary>
