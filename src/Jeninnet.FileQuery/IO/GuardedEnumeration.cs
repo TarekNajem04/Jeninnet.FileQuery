@@ -185,33 +185,31 @@ internal static class GuardedEnumeration {
         /// <summary>Marks the already-yielded prefix to skip when the retry recreates the enumerator.</summary>
         /// <param name="yielded">The number of entries already yielded to the caller.</param>
         public void RestartFrom(int yielded) => _skip = yielded;
-    }
 
-    /// <summary>
-    /// Creates an enumerator for a fresh attempt and consumes the already-yielded prefix.
-    /// </summary>
-    /// <typeparam name="TEnumerator">The underlying enumerator type.</typeparam>
-    /// <param name="createEnumerator">Creates the enumerator.</param>
-    /// <param name="moveNext">Advances the enumerator; <see langword="false"/> when exhausted.</param>
-    /// <param name="skip">The number of already-yielded entries to skip; decremented as consumed.</param>
-    /// <returns>The positioned enumerator, or <see langword="null"/> when exhausted during the skip.</returns>
-    private static TEnumerator? CreateWithSkip<TEnumerator>(
-        Func<TEnumerator> createEnumerator,
-        Func<TEnumerator, bool> moveNext,
-        ref int skip
-    )
-        where TEnumerator : class, IDisposable {
-        var enumerator = createEnumerator();
+        /// <summary>
+        /// Creates an enumerator for a fresh attempt and consumes the already-yielded prefix.
+        /// </summary>
+        /// <param name="createEnumerator">Creates the enumerator.</param>
+        /// <param name="moveNext">Advances the enumerator; <see langword="false"/> when exhausted.</param>
+        /// <param name="skip">The number of already-yielded entries to skip; decremented as consumed.</param>
+        /// <returns>The positioned enumerator, or <see langword="null"/> when exhausted during the skip.</returns>
+        private static TEnumerator? CreateWithSkip(
+            Func<TEnumerator> createEnumerator,
+            Func<TEnumerator, bool> moveNext,
+            ref int skip
+        ) {
+            var enumerator = createEnumerator();
 
-        while(skip > 0) {
-            if(!moveNext(enumerator)) {
-                enumerator.Dispose();
-                return null;
+            while(skip > 0) {
+                if(!moveNext(enumerator)) {
+                    enumerator.Dispose();
+                    return null;
+                }
+
+                skip--;
             }
 
-            skip--;
+            return enumerator;
         }
-
-        return enumerator;
     }
 }
