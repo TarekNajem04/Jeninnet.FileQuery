@@ -137,17 +137,17 @@ internal sealed record QueryRequest(
         if(!TryReadWatchAndCopy(
             parseResult,
             options,
-            profile,
-            explain,
-            jsonOutput,
-            out var watch,
-            out var watchDebounce,
-            out var copyDestination,
-            out var copyPolicy,
-            out var preserveTimestamps,
+            coreOptions,
+            out var watchCopy,
             out error)) {
             return false;
         }
+
+        var watch = watchCopy!.Watch;
+        var watchDebounce = watchCopy.WatchDebounce;
+        var copyDestination = watchCopy.CopyDestination;
+        var copyPolicy = watchCopy.CopyPolicy;
+        var preserveTimestamps = watchCopy.PreserveTimestamps;
 
         if(!TryReadLimits(parseResult, options, profile, out var limits, out error)) {
             return false;
@@ -698,34 +698,25 @@ internal sealed record QueryRequest(
     /// </summary>
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="options">The tool option definitions.</param>
-    /// <param name="profile">The loaded profile, or <see langword="null"/>.</param>
-    /// <param name="explain">Whether explain output is enabled.</param>
-    /// <param name="jsonOutput">Whether JSON output is enabled.</param>
-    /// <param name="watch">Whether watch mode is enabled.</param>
-    /// <param name="watchDebounce">The watch debounce interval.</param>
-    /// <param name="copyDestination">The absolute export destination, when exporting.</param>
-    /// <param name="copyPolicy">The export overwrite policy.</param>
-    /// <param name="preserveTimestamps">Whether exported files keep source timestamps.</param>
+    /// <param name="core">The core options (profile and one-shot output modes).</param>
+    /// <param name="watchCopy">The composed watch/export options when validation succeeds.</param>
     /// <param name="error">The validation error, when any.</param>
     /// <returns><see langword="true"/> when the values are valid.</returns>
     private static bool TryReadWatchAndCopy(
         ParseResult parseResult,
         ToolOptions options,
-        QueryProfile? profile,
-        bool explain,
-        bool jsonOutput,
-        out bool watch,
-        out TimeSpan watchDebounce,
-        out string? copyDestination,
-        out FileQueryCopyPolicy copyPolicy,
-        out bool preserveTimestamps,
+        CoreOptions core,
+        out WatchCopyOptions? watchCopy,
         out string? error
     ) {
-        watch = EffectiveFlag(parseResult, options.Watch, profile?.Watch);
-        watchDebounce = TimeSpan.Zero;
-        copyDestination = null;
-        copyPolicy = FileQueryCopyPolicy.FailIfExists;
-        preserveTimestamps = EffectiveFlag(parseResult, options.PreserveTimestamps, profile?.PreserveTimestamps);
+        watchCopy = null;
+        var profile = core.Profile;
+
+        var watch = EffectiveFlag(parseResult, options.Watch, profile?.Watch);
+        TimeSpan watchDebounce;
+        string? copyDestination = null;
+        var copyPolicy = FileQueryCopyPolicy.FailIfExists;
+        var preserveTimestamps = EffectiveFlag(parseResult, options.PreserveTimestamps, profile?.PreserveTimestamps);
 
         var debounceMs = EffectiveInt(parseResult, options.WatchDebounceMs, profile?.WatchDebounceMs)
             ?? DEFAULT_WATCH_DEBOUNCE_MS;
@@ -738,7 +729,7 @@ internal sealed record QueryRequest(
 
         var countOnly = EffectiveFlag(parseResult, options.Count, profile?.Count);
         var nullSeparated = EffectiveFlag(parseResult, options.NullSeparated, profile?.NullSeparated);
-        var oneShotOutput = countOnly || nullSeparated || explain || jsonOutput;
+        var oneShotOutput = countOnly || nullSeparated || core.Explain || core.JsonOutput;
 
         error = GetWatchCopyConflict(watch, debounceMs, debounceExplicit, policyExplicit, preserveTimestamps, copyToValue, oneShotOutput);
 
@@ -759,9 +750,26 @@ internal sealed record QueryRequest(
             }
         }
 
+        watchCopy = new WatchCopyOptions(watch, watchDebounce, copyDestination, copyPolicy, preserveTimestamps);
         error = null;
         return true;
     }
+
+    /// <summary>
+    /// The composed watch/export options read by <see cref="TryReadWatchAndCopy"/>.
+    /// </summary>
+    /// <param name="Watch">Whether watch mode is enabled.</param>
+    /// <param name="WatchDebounce">The watch debounce interval.</param>
+    /// <param name="CopyDestination">The absolute export destination, when exporting.</param>
+    /// <param name="CopyPolicy">The export overwrite policy.</param>
+    /// <param name="PreserveTimestamps">Whether exported files keep source timestamps.</param>
+    private sealed record WatchCopyOptions(
+        bool Watch,
+        TimeSpan WatchDebounce,
+        string? CopyDestination,
+        FileQueryCopyPolicy CopyPolicy,
+        bool PreserveTimestamps
+    );
 
     /// <summary>
     /// Validates watch/copy option combinations and their conflicts with one-shot output modes.

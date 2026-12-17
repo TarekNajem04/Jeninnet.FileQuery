@@ -27,6 +27,7 @@ namespace Jeninnet.FileQuery.Tool;
 /// </remarks>
 internal static class DoctorCommand {
     private const int MAX_NESTED_SCAN = 1000;
+    private const string GITIGNORE_FILE_NAME = ".gitignore";
 
     /// <summary>
     /// Creates the <c>doctor</c> subcommand with the diagnostic subset of options.
@@ -158,7 +159,7 @@ internal static class DoctorCommand {
             report.Line("  standard-excludes: on (curated directory preset, lowest precedence)");
         }
 
-        report.Line($"  root .gitignore: {DescribeRuleFile(Path.Combine(query.Root, ".gitignore"), stats, countInvalid: true)}");
+        report.Line($"  root .gitignore: {DescribeRuleFile(Path.Combine(query.Root, GITIGNORE_FILE_NAME), stats, countInvalid: true)}");
 
         var repositoryRoot = GitRepository.TryFindRoot(query.Root);
 
@@ -210,7 +211,7 @@ internal static class DoctorCommand {
         var count = 0;
 
         for(var i = 0; i < segments.Length; i++) {
-            var candidate = Path.Combine(current, ".gitignore");
+            var candidate = Path.Combine(current, GITIGNORE_FILE_NAME);
 
             if(File.Exists(candidate)) {
                 count++;
@@ -391,14 +392,14 @@ internal static class DoctorCommand {
             }
 
             if(Directory.Exists(entry)) {
-                if(string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                if(string.Equals(Path.GetFileName(entry), GITIGNORE_FILE_NAME, StringComparison.OrdinalIgnoreCase)) {
                     // A directory where an ignore file belongs: the loader skips it silently.
                     state.Stats.Unreadable++;
                 } else if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
                     state.Pending.Push(entry);
                 }
             } else if(!string.Equals(directory, state.Root, StringComparison.Ordinal)
-                && string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                && string.Equals(Path.GetFileName(entry), GITIGNORE_FILE_NAME, StringComparison.OrdinalIgnoreCase)) {
                 state.Nested++;
                 _ = DescribeRuleFile(entry, state.Stats, countInvalid: true);
 
