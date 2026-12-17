@@ -23,7 +23,7 @@ public sealed class WatchCopyTests {
         using var destination = new TestEnvironment();
         var output = Path.Combine(destination.Root, "out");
 
-        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output);
+        var result = CliTestHost.Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output);
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("copied: 2 files");
@@ -39,7 +39,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenCopyToIsCombinedWithCount() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--count");
+        var result = CliTestHost.Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--count");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--copy-to cannot be combined");
@@ -65,7 +65,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenMaxEntriesIsNegative() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--max-entries", "-1");
+        var result = CliTestHost.Run("--root", environment.Root, "--max-entries", "-1");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
     }
@@ -77,7 +77,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenCopyPolicyIsUsedAlone() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--copy-policy", "skip");
+        var result = CliTestHost.Run("--root", environment.Root, "--copy-policy", "skip");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--copy-policy requires --copy-to");
@@ -90,7 +90,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenWatchIsCombinedWithCopyTo() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--watch", "--copy-to", Path.Combine(environment.Root, "out"));
+        var result = CliTestHost.Run("--root", environment.Root, "--watch", "--copy-to", Path.Combine(environment.Root, "out"));
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--watch cannot be combined with --copy-to");
@@ -103,7 +103,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenDebounceIsUsedWithoutWatch() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--watch-debounce-ms", "100");
+        var result = CliTestHost.Run("--root", environment.Root, "--watch-debounce-ms", "100");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--watch-debounce-ms requires --watch");
@@ -149,7 +149,7 @@ public sealed class WatchCopyTests {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllText(target, "stale");
 
-        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "skip");
+        var result = CliTestHost.Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "skip");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("copied: 1 files");
@@ -168,7 +168,7 @@ public sealed class WatchCopyTests {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.WriteAllText(target, "stale");
 
-        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "overwrite");
+        var result = CliTestHost.Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--copy-policy", "overwrite");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("copied: 2 files");
@@ -182,7 +182,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenCopyPolicyIsInvalid() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--copy-policy", "bogus");
+        var result = CliTestHost.Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--copy-policy", "bogus");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("Invalid --copy-policy value");
@@ -195,7 +195,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenCopyToIsCombinedWithJson() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--json");
+        var result = CliTestHost.Run("--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"), "--json");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--copy-to cannot be combined");
@@ -208,7 +208,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenDebounceIsZero() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--watch", "--watch-debounce-ms", "0");
+        var result = CliTestHost.Run("--root", environment.Root, "--watch", "--watch-debounce-ms", "0");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("greater than zero");
@@ -236,7 +236,7 @@ public sealed class WatchCopyTests {
         var stamp = new DateTime(2020, 5, 6, 7, 8, 9, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(Path.Combine(environment.Root, "src", "c.cs"), stamp);
 
-        var result = Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--preserve-timestamps");
+        var result = CliTestHost.Run("--root", environment.Root, "--patterns", "**;!*.cs", "--copy-to", output, "--preserve-timestamps");
 
         result.ExitCode.Should().Be(0);
         File.GetLastWriteTimeUtc(Path.Combine(output, "src", "c.cs")).Should().Be(stamp);
@@ -249,7 +249,7 @@ public sealed class WatchCopyTests {
     public void Run_ShouldReturnUsageError_WhenPreserveTimestampsIsUsedAlone() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--preserve-timestamps");
+        var result = CliTestHost.Run("--root", environment.Root, "--preserve-timestamps");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--preserve-timestamps requires --copy-to");
@@ -302,27 +302,7 @@ public sealed class WatchCopyTests {
         }
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
 
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
-
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 
     /// <summary>
     /// A thread-safe writer for output produced on watcher threads.

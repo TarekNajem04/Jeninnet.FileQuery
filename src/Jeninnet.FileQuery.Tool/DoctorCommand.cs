@@ -9,6 +9,7 @@ using System.CommandLine.Parsing;
 using System.Globalization;
 using Jeninnet.FileQuery.Enums;
 using Jeninnet.FileQuery.Extensions;
+using Jeninnet.FileQuery.GitIgnore;
 using Jeninnet.FileQuery.Patterns.Exceptions;
 using Jeninnet.FileQuery.Tool.Git;
 
@@ -301,27 +302,13 @@ internal static class DoctorCommand {
     }
 
     /// <summary>
-    /// Mirrors the loader's support check: a rule the engine cannot compile in specific
-    /// GitIgnore mode is dropped during loading.
+    /// Determines whether the loader would drop a rule, using the loader's own support
+    /// check so the diagnosis can never drift from loading behavior.
     /// </summary>
     /// <param name="rule">The normalized rule line.</param>
     /// <returns><see langword="true"/> when the loader would drop the rule.</returns>
-    private static bool IsUnsupportedRule(string rule) {
-        try {
-            _ = FileQueryPatternSet.Compile(
-                new PatternInput(
-                    TypedPatterns: new Dictionary<PatternKind, IEnumerable<string>> {
-                        [PatternKind.GitIgnore] = [rule]
-                    },
-                    InterpretationMode: PatternInterpretationMode.Specific),
-                PatternMatchingMode.GitIgnore);
-
-            return false;
-        }
-        catch(PatternException) {
-            return true;
-        }
-    }
+    private static bool IsUnsupportedRule(string rule) =>
+        !GitIgnoreFileLoader.IsSupportedRule(rule);
 
     /// <summary>
     /// Running tallies of ignore sources the loader skips silently, surfaced as one

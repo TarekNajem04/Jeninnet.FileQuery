@@ -23,8 +23,8 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","patterns": ["**;!*.cs"],"ignoreFiles": true}""");
 
-        var fromFlags = Run("--root", environment.Root, "--ignore-files", "**;!*.cs");
-        var fromProfile = Run("--config", profile);
+        var fromFlags = CliTestHost.Run("--root", environment.Root, "--ignore-files", "**;!*.cs");
+        var fromProfile = CliTestHost.Run("--config", profile);
 
         fromProfile.ExitCode.Should().Be(0);
         fromProfile.Output.Should().Be(fromFlags.Output);
@@ -58,7 +58,7 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","patterns": ["!**"],"depth": 0}""");
 
-        var result = Run("--config", profile);
+        var result = CliTestHost.Run("--config", profile);
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo(Path.Combine(environment.Root, "a.txt"), Path.Combine(environment.Root, "b.log"));
@@ -73,7 +73,7 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__", "patterns": [}""");
 
-        var result = Run("--config", profile);
+        var result = CliTestHost.Run("--config", profile);
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("Invalid --config");
@@ -88,7 +88,7 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","bogusOption": true}""");
 
-        var result = Run("--config", profile);
+        var result = CliTestHost.Run("--config", profile);
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("bogusOption");
@@ -101,7 +101,7 @@ public sealed class QueryProfileTests {
     public void Run_ShouldReturnUsageError_WhenProfileIsMissing() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--config", Path.Combine(environment.Root, "no-such-profile.json"));
+        var result = CliTestHost.Run("--config", Path.Combine(environment.Root, "no-such-profile.json"));
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--config");
@@ -116,7 +116,7 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","patterns": ["**", "!**/*.cs"],"ignoreFiles": true}""");
 
-        var result = Run("--config", profile);
+        var result = CliTestHost.Run("--config", profile);
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo(Path.Combine(environment.Root, "src", "c.cs"), Path.Combine(environment.Root, "src", "nested", "d.cs"));
@@ -147,7 +147,7 @@ public sealed class QueryProfileTests {
             }
             """);
 
-        var result = Run("--config", profile);
+        var result = CliTestHost.Run("--config", profile);
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo(Path.Combine("src", "c.cs"), Path.Combine("src", "nested", "d.cs"));
@@ -179,7 +179,7 @@ public sealed class QueryProfileTests {
         using var profiles = new TestEnvironment();
         var profile = WriteProfile(environment, profiles, """{"root": "__ROOT__","count": true}""");
 
-        var result = Run("--config", profile, "--explain");
+        var result = CliTestHost.Run("--config", profile, "--explain");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("--explain cannot be combined with --count");
@@ -260,19 +260,6 @@ public sealed class QueryProfileTests {
         return request!;
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
 
     /// <summary>
     /// Splits captured output into trimmed lines.
@@ -282,13 +269,6 @@ public sealed class QueryProfileTests {
     private static List<string> SplitLines(string output) =>
         [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => line.TrimEnd('\r'))];
 
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 
     /// <summary>
     /// Gets or sets the test context, which provides information about the current test run.

@@ -370,7 +370,7 @@ internal static class GitIgnoreFileLoader {
     /// </summary>
     /// <param name="rule">The root-relative rule.</param>
     /// <returns><see langword="true"/> when the rule compiles.</returns>
-    private static bool IsSupportedRule(string rule) {
+    internal static bool IsSupportedRule(string rule) {
         try {
             _ = FileQueryPatternSet.Compile(
                 new PatternInput(

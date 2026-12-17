@@ -25,7 +25,7 @@ public sealed class GitQueryTests {
         repository.Delete("b.txt");
         repository.Write("c.txt", "three");
 
-        var result = Run("--root", repository.Root, "--changed-since", "HEAD", "--json");
+        var result = CliTestHost.Run("--root", repository.Root, "--changed-since", "HEAD", "--json");
 
         result.ExitCode.Should().Be(0);
 
@@ -61,7 +61,7 @@ public sealed class GitQueryTests {
         repository.Delete("b.txt");
         repository.Write("c.txt", "one");
 
-        var result = Run("--root", repository.Root, "--changed-since", "HEAD", "--relative");
+        var result = CliTestHost.Run("--root", repository.Root, "--changed-since", "HEAD", "--relative");
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo("a.txt", "c.txt");
@@ -80,7 +80,7 @@ public sealed class GitQueryTests {
         repository.Write("a.txt", "two");
         repository.Write("b.cs", "two");
 
-        var result = Run("--root", repository.Root, "--changed-since", "HEAD", "--relative", "**;!*.cs");
+        var result = CliTestHost.Run("--root", repository.Root, "--changed-since", "HEAD", "--relative", "**;!*.cs");
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().BeEquivalentTo("b.cs");
@@ -99,7 +99,7 @@ public sealed class GitQueryTests {
         repository.Write("sub/a.txt", "two");
         repository.Write("root.txt", "two");
 
-        var result = Run(
+        var result = CliTestHost.Run(
             "--root",
             Path.Combine(repository.Root, "sub"),
             "--changed-since",
@@ -120,7 +120,7 @@ public sealed class GitQueryTests {
         repository.Commit("initial");
         repository.Write("new.txt", "one");
 
-        var result = Run(
+        var result = CliTestHost.Run(
             "--root",
             repository.Root,
             "--changed-since",
@@ -140,7 +140,7 @@ public sealed class GitQueryTests {
         repository.Write("a.txt", "one");
         repository.Commit("initial");
 
-        var result = Run(
+        var result = CliTestHost.Run(
             "--root",
             repository.Root,
             "--changed-since",
@@ -161,7 +161,7 @@ public sealed class GitQueryTests {
         repository.Write("a.txt", "one");
         repository.Commit("initial");
 
-        var result = Run(
+        var result = CliTestHost.Run(
             "--root",
             repository.Root,
             "--changed-since-date",
@@ -180,7 +180,7 @@ public sealed class GitQueryTests {
         repository.Write("a.txt", "one");
         repository.Commit("initial");
 
-        var result = Run("--root", repository.Root, "--changed-since", "does-not-exist");
+        var result = CliTestHost.Run("--root", repository.Root, "--changed-since", "does-not-exist");
 
         result.ExitCode.Should().Be(1);
         result.Error.Should().Contain("Unknown Git revision");
@@ -193,25 +193,12 @@ public sealed class GitQueryTests {
     public void Run_ShouldReturnFailure_WhenDirectoryIsNotRepository() {
         using var environment = new TestEnvironment();
 
-        var result = Run("--root", environment.Root, "--changed-since", "HEAD");
+        var result = CliTestHost.Run("--root", environment.Root, "--changed-since", "HEAD");
 
         result.ExitCode.Should().Be(1);
         result.Error.Should().Contain("Not a Git repository");
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
 
     /// <summary>
     /// Splits captured output into trimmed lines.
@@ -221,11 +208,4 @@ public sealed class GitQueryTests {
     private static List<string> SplitLines(string output) =>
         [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => line.TrimEnd('\r'))];
 
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 }

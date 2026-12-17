@@ -37,6 +37,7 @@
         <InternalsVisibleTo Include="Jeninnet.FileQuery.Benchmarks" />
         <InternalsVisibleTo Include="Jeninnet.FileQuery.Tests" />
         <InternalsVisibleTo Include="Jeninnet.FileQuery.FileProviders" />
+        <InternalsVisibleTo Include="Jeninnet.FileQuery.Tool" />
     </ItemGroup>
 
     <ItemGroup>

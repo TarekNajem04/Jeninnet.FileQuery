@@ -18,7 +18,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportHealthy_WhenQueryMatches() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root);
+        var result = CliTestHost.Run("doctor", "--root", environment.Root);
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("verdict: healthy");
@@ -33,7 +33,7 @@ public sealed class DoctorCommandTests {
         using var environment = CreateEnvironment();
         var missing = Path.Combine(environment.Root, "no-such-dir");
 
-        var result = Run("doctor", "--root", missing);
+        var result = CliTestHost.Run("doctor", "--root", missing);
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: missing-root");
@@ -46,7 +46,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportPosition_WhenPatternIsInvalid() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--gitignore", "[abc");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--gitignore", "[abc");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: invalid-pattern");
@@ -61,7 +61,7 @@ public sealed class DoctorCommandTests {
         using var environment = CreateEnvironment();
         environment.CreateFile(".gitignore", "*\n");
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: zero-matches-ignored");
@@ -75,7 +75,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportRootEmpty_WhenTreeHasNoFiles() {
         using var environment = new TestEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root);
+        var result = CliTestHost.Run("doctor", "--root", environment.Root);
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: root-empty");
@@ -88,7 +88,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReturnUsageError_WhenDoctorUsesForcedDialect() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files", "--dialect", "glob");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files", "--dialect", "glob");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
     }
@@ -100,7 +100,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReturnUsageError_WhenDoctorGetsUnknownFlag() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--bogusflag");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--bogusflag");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("Unrecognized command or argument '--bogusflag'");
@@ -113,7 +113,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReturnUsageError_WhenDoctorConfigIsMissing() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--config", Path.Combine(environment.Root, "no-such-profile.json"));
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--config", Path.Combine(environment.Root, "no-such-profile.json"));
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
         result.Error.Should().Contain("Cannot read --config file");
@@ -128,7 +128,7 @@ public sealed class DoctorCommandTests {
         using var profiles = new TestEnvironment();
         var profile = WriteDoctorProfile(environment, profiles);
 
-        var result = Run("doctor", "--config", profile);
+        var result = CliTestHost.Run("doctor", "--config", profile);
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("verdict: healthy");
@@ -155,7 +155,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldAcceptSafeAndDepthOptions_WhenDoctorIsRun() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--safe", "--depth", "0");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--safe", "--depth", "0");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("verdict: healthy");
@@ -169,7 +169,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReturnUsageError_WhenDoctorGetsCopyTo() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"));
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--copy-to", Path.Combine(environment.Root, "out"));
 
         result.ExitCode.Should().Be(CliApplication.EXIT_USAGE);
     }
@@ -181,7 +181,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportLimitExceeded_WhenMaxEntriesTripsProbe() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--max-entries", "0");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--max-entries", "0");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: limit-exceeded");
@@ -195,7 +195,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportEveryInvalidPattern_WhenSeveralAreMalformed() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--gitignore", "[a-", "--glob", "a\\");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--gitignore", "[a-", "--glob", "a\\");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: invalid-pattern");
@@ -213,7 +213,7 @@ public sealed class DoctorCommandTests {
         Directory.CreateDirectory(Path.Combine(environment.Root, ".git"));
         environment.CreateFile(".gitignore", "*.log\n");
 
-        var result = Run("doctor", "--root", Path.Combine(environment.Root, "sub"), "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", Path.Combine(environment.Root, "sub"), "--ignore-files");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("ancestor .gitignore files: 1 files");
@@ -226,7 +226,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldBlamePatterns_WhenPatternsMatchNothing() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--patterns", "*.txt");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--patterns", "*.txt");
 
         result.ExitCode.Should().Be(CliApplication.EXIT_DIAGNOSIS);
         result.Output.Should().Contain("reason: zero-matches-patterns");
@@ -239,7 +239,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldReportStandardExcludes_WhenPresetIsEnabled() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--standard-excludes");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--standard-excludes");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("standard-excludes: on");
@@ -259,7 +259,7 @@ public sealed class DoctorCommandTests {
             Path.Combine(environment.Root, ".git"),
             $"gitdir: {gitDirectory}\n");
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("info/exclude: 2 rule lines");
@@ -272,7 +272,7 @@ public sealed class DoctorCommandTests {
     public void Run_ShouldAcceptChangedSince_WhenPassedToDoctor() {
         using var environment = CreateEnvironment();
 
-        var result = Run("doctor", "--root", environment.Root, "--changed-since", "HEAD~1");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--changed-since", "HEAD~1");
 
         result.Error.Should().NotContain("Unrecognized");
         result.ExitCode.Should().NotBe(CliApplication.EXIT_USAGE);
@@ -286,7 +286,7 @@ public sealed class DoctorCommandTests {
         using var environment = CreateEnvironment();
         environment.CreateDirectory(".gitignore");
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("root .gitignore: unreadable");
@@ -302,7 +302,7 @@ public sealed class DoctorCommandTests {
         using var environment = CreateEnvironment();
         environment.CreateFile(".gitignore", "*.log\n**a\n{a,b\n");
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("root .gitignore: 3 rule lines");
@@ -317,7 +317,7 @@ public sealed class DoctorCommandTests {
         using var environment = CreateEnvironment();
         environment.CreateDirectory("sub/.gitignore");
 
-        var result = Run("doctor", "--root", environment.Root, "--ignore-files");
+        var result = CliTestHost.Run("doctor", "--root", environment.Root, "--ignore-files");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("warnings:");
@@ -335,27 +335,7 @@ public sealed class DoctorCommandTests {
         return environment;
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
 
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
-
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 
     /// <summary>
     /// Gets or sets the test context, which provides information about the current test run.
