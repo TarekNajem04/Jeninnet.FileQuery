@@ -42,7 +42,7 @@ internal static class GuardedEnumeration {
                     case AdvanceKind.Break:
                         yield break;
                     case AdvanceKind.Retry:
-                        cursor.Skip = yielded;
+                        cursor.RestartFrom(yielded);
                         continue;
                     default:
                         yielded++;
@@ -113,12 +113,7 @@ internal static class GuardedEnumeration {
     /// <param name="selectEntry">Projects the current raw item, or <see langword="null"/> to skip it.</param>
     /// <param name="ignoreInaccessible">Whether inaccessible entries are skipped.</param>
     /// <param name="errorRecovery">The configured error-recovery policy.</param>
-    /// <param name="attempt">The current attempt index.</param>
     /// <param name="attempts">The inclusive attempt count.</param>
-    /// <param name="skip">The number of already-yielded entries to skip on (re)creation.</param>
-    /// <param name="enumerator">The live enumerator, or <see langword="null"/> between attempts.</param>
-    /// <param name="entry">The entry to yield when the result is <see cref="AdvanceKind.Entry"/>.</param>
-    /// <returns>The step outcome.</returns>
     private sealed class RetryCursor<TEnumerator>(
         Func<TEnumerator> createEnumerator,
         Func<TEnumerator, bool> moveNext,
@@ -130,12 +125,6 @@ internal static class GuardedEnumeration {
         where TEnumerator : class, IDisposable {
         /// <summary>Gets the current attempt index.</summary>
         public int Attempt { get; private set; }
-
-        /// <summary>Gets or sets the number of already-yielded entries to skip on (re)creation.</summary>
-        public int Skip {
-            get => _skip;
-            set => _skip = value;
-        }
 
         private int _skip;
 
@@ -192,6 +181,10 @@ internal static class GuardedEnumeration {
             _enumerator?.Dispose();
             _enumerator = null;
         }
+
+        /// <summary>Marks the already-yielded prefix to skip when the retry recreates the enumerator.</summary>
+        /// <param name="yielded">The number of entries already yielded to the caller.</param>
+        public void RestartFrom(int yielded) => _skip = yielded;
     }
 
     /// <summary>
