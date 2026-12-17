@@ -8,6 +8,19 @@ FileQuery.From(root).Where("src/**/*.{cs,vb}").Execute();
 
 This is equivalent to querying `src/**/*.cs` and `src/**/*.vb` in one rule.
 
+From the terminal, one braced rule replaces several `--glob` flags:
+
+```bash
+# Equivalent to --glob "**/*.cs" --glob "**/*.vb" --glob "**/*.fs"
+dotnet-filequery --glob "**/*.{cs,vb,fs}"
+
+# Braces compose with negation like any other rule
+dotnet-filequery "**;!src/**/*.{cs,vb}"
+```
+
+An overgrown group fails fast instead of exploding the pattern set: expansion beyond 256
+alternatives is a validation error with a position, not a hang.
+
 ---
 
 ## Rules

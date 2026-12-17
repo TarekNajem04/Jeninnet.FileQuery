@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System;
@@ -40,6 +39,12 @@ internal static class PatternLiteralValidator {
     /// <summary>The malformation kind for a nonsensical double-dash sequence.</summary>
     public const string NONSENSE_DASH = "NonsenseDash";
 
+    /// <summary>The malformation kind for an opening brace without a closing brace.</summary>
+    public const string UNMATCHED_OPEN_BRACE = "UnmatchedOpenBrace";
+
+    /// <summary>The malformation kind for a closing brace without an opening brace.</summary>
+    public const string UNMATCHED_CLOSE_BRACE = "UnmatchedCloseBrace";
+
     private static readonly Regex _nestedBrackets = new(
         @"\[[^\]]*\[(?!:)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
@@ -70,10 +75,22 @@ internal static class PatternLiteralValidator {
             return null;
         }
 
+        // Regex syntax is exempt, exactly as in the core PatternValidator: braces and
+        // brackets are literal regex characters once the r: dialect prefix is present.
+        if(pattern.StartsWith("r:", StringComparison.Ordinal)) {
+            return null;
+        }
+
         if(EndsWithUnescapedBackslash(pattern)) {
             return new PatternIssue(
                 TRAILING_BACKSLASH,
                 "the pattern ends with an unescaped backslash.");
+        }
+
+        var braceIssue = ValidateBraces(pattern);
+
+        if(braceIssue is not null) {
+            return braceIssue;
         }
 
         var masked = MaskEscapedCharacters(pattern);
@@ -119,6 +136,77 @@ internal static class PatternLiteralValidator {
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Validates brace pairing outside character classes and escapes, mirroring the
+    /// core validator: a closing brace at depth zero, or an unclosed opening brace,
+    /// is malformed.
+    /// </summary>
+    /// <param name="pattern">The pattern text.</param>
+    /// <returns>The brace issue, or <see langword="null"/> when braces are balanced.</returns>
+    private static PatternIssue? ValidateBraces(string pattern) {
+        var depth = 0;
+        var i = 0;
+
+        while(i < pattern.Length) {
+            var c = pattern[i];
+
+            if(c == '\\') {
+                i += 2;
+                continue;
+            }
+
+            if(c == '[') {
+                i = SkipCharacterClass(pattern, i);
+                continue;
+            }
+
+            if(c == '{') {
+                depth++;
+            } else if(c == '}') {
+                if(depth == 0) {
+                    return new PatternIssue(
+                        UNMATCHED_CLOSE_BRACE,
+                        "closing brace '}' has no matching opening brace '{'.");
+                }
+
+                depth--;
+            }
+
+            i++;
+        }
+
+        return depth > 0
+            ? new PatternIssue(
+                UNMATCHED_OPEN_BRACE,
+                "opening brace '{' has no matching closing brace '}'.")
+            : null;
+    }
+
+    /// <summary>
+    /// Returns the index immediately after a character class that starts at <paramref name="start"/>.
+    /// </summary>
+    /// <param name="pattern">The pattern text.</param>
+    /// <param name="start">The index of the opening bracket.</param>
+    /// <returns>The index after the closing bracket, or the pattern length when unterminated.</returns>
+    private static int SkipCharacterClass(string pattern, int start) {
+        var i = start + 1;
+
+        while(i < pattern.Length) {
+            if(pattern[i] == '\\') {
+                i += 2;
+                continue;
+            }
+
+            if(pattern[i] == ']') {
+                return i + 1;
+            }
+
+            i++;
+        }
+
+        return pattern.Length;
     }
 
     private static bool EndsWithUnescapedBackslash(string pattern) {

@@ -87,6 +87,62 @@ public enum SymlinkPolicy
 
 The default `Ignore` is the safe choice. `Follow` is appropriate for filesystems where symlinks are used as first-class directory structures. `Follow` performs no cycle detection, so a symlink cycle can make traversal run indefinitely; use `FollowWithCycleDetection` for any tree that may contain cycles. `FollowWithCycleDetection` adds a `HashSet<string>` to detect circular references at the cost of additional allocation per traversal.
 
+The Roslyn analyzer flags direct `SymlinkPolicy.Follow` selections in builder calls as
+`JNQ1002` (with a one-click fix to `FollowWithCycleDetection`), so the hazard surfaces at
+design time rather than as a hung query. See [Roslyn Analyzer](../guides/roslyn-analyzers.md).
+
+### Safe preset
+
+`FileQueryBuilder.WithSafeDefaults()` bundles the three safe choices in one call, so a
+newcomer cannot accidentally pick the `Follow` footgun:
+
+```csharp
+// Before: three independent options to get right.
+var risky = FileQueryBuilder.From(root)
+    .WithTraversal(new TraversalOptions(SymlinkPolicy: SymlinkPolicy.Follow))
+    .Build();
+
+// After: cycle-safe links, skipped inaccessible entries, skipped recoverable errors.
+var safe = FileQueryBuilder.From(root)
+    .WithSafeDefaults()
+    .Build();
+```
+
+The preset sets `FollowWithCycleDetection` (preserving the configured strategy),
+`IgnoreInaccessible(true)`, and the `Skip` error policy — and nothing else. Assignment is
+per-option last-writer-wins: an explicit setter after `WithSafeDefaults()` overrides that
+option, and calling `WithSafeDefaults()` again overrides it back. The CLI equivalent is
+`--safe`; an explicit `--symlinks` value wins over it.
+
+To change only the link policy without touching the strategy, use the dedicated setter
+(`WithTraversal` replaces the whole options object):
+
+```csharp
+var query = FileQuery.From(root)
+    .WithTraversal(new TraversalOptions(Strategy: TraversalStrategy.BreadthFirst))
+    .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection) // strategy preserved
+    .Build();
+```
+
+### Safety budgets
+
+Optional budgets bound traversal work on hostile or unexpectedly huge trees. They are
+off by default; when configured, exceeding one throws
+`FileQueryLimitExceededException` (with a `Kind` of `Entries`, `Bytes`, or `Duration`)
+instead of silently truncating — entries yielded before the crossing entry stay valid.
+
+```csharp
+var files = FileQuery.From(root)
+    .WithLimits(new FileQueryLimits(
+        MaxEntries: 100_000,                          // entries examined (files + dirs)
+        MaxTotalBytes: 512L * 1024 * 1024,            // matched-file bytes yielded
+        MaxDuration: TimeSpan.FromSeconds(30)))      // checked per entry
+    .Execute();
+```
+
+Exactly-at-limit succeeds; one past it trips before that entry is yielded. The CLI twins
+are `--max-entries`, `--max-bytes`, and `--max-duration-seconds`.
+
 ---
 
 ## Inaccessible Directories

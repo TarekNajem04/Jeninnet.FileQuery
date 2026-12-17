@@ -44,6 +44,11 @@ var provider = services.BuildServiceProvider();
 
 All services are singletons. The engine carries no per-request state — concurrent requests share one `IFileQueryEngine` instance safely.
 
+The plan builder compiles patterns through the container's `PatternPipeline`, so the
+registered pipeline is the one the engine uses. Registrations use `TryAdd`, so registering
+your own pipeline (or registries) **before** `AddFileQuery()` replaces the defaults —
+for example, a pipeline with a reduced invariant set for permissive ingestion.
+
 ---
 
 ## Injecting the Engine

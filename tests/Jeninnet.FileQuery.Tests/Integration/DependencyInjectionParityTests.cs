@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Integration;
@@ -66,6 +65,95 @@ public sealed class DependencyInjectionParityTests {
             .ToArray();
 
         actual.Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// Tests that the DI-resolved default pipeline rejects invariant violations through the engine.
+    /// </summary>
+    [TestMethod]
+    public void AddFileQuery_DefaultPipeline_RejectsAdjacentRecursiveWildcard() {
+        using var env = new TestEnvironment();
+        env.CreateFile("a.txt", "x");
+
+        using var provider = CreateProvider();
+        var engine = provider.GetRequiredService<IFileQueryEngine>();
+        var query = FileQuery.From(env.Root).Where("**/**").Build();
+
+        // Adjacent ** segments violate the default invariant set; compilation happens
+        // inside the plan builder, so the failure surfaces at Execute time.
+        FluentActions.Invoking(() => engine.Execute(query, TestContext.CancellationToken))
+            .Should().ThrowExactly<PatternException>();
+    }
+
+    /// <summary>
+    /// Tests that a consumer-supplied pipeline registered before AddFileQuery is the
+    /// instance the engine compiles with.
+    /// </summary>
+    [TestMethod]
+    public void AddFileQuery_CustomPipeline_IsUsedByEngine() {
+        using var env = new TestEnvironment();
+        env.CreateFile("a.txt", "x");
+
+        // Empty invariant registry: pattern compilation succeeds where the default
+        // pipeline rejects the adjacent-** pattern (both ** rules exclude everything,
+        // so the result is legitimately empty rather than an exception).
+        var customPipeline = new PatternPipeline(
+            new PatternInvariantRegistry([]),
+            new PatternCompilerRegistry());
+
+        var services = new ServiceCollection();
+        services.AddSingleton(customPipeline);
+        services.AddFileQuery();
+
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<PatternPipeline>().Should().BeSameAs(customPipeline);
+
+        var engine = provider.GetRequiredService<IFileQueryEngine>();
+        var query = FileQuery.From(env.Root).Where("**/**").Build();
+
+        var results = engine.Execute(query, TestContext.CancellationToken).ToList();
+        results.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Tests that calling AddFileQuery twice keeps TryAdd singleton semantics.
+    /// </summary>
+    [TestMethod]
+    public void AddFileQuery_CalledTwice_KeepsSingletonEngine() {
+        var services = new ServiceCollection();
+        services.AddFileQuery();
+        services.AddFileQuery();
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IFileQueryEngine>()
+            .Should().BeSameAs(provider.GetRequiredService<IFileQueryEngine>());
+        provider.GetRequiredService<PatternPipeline>().Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a consumer-supplied pipeline is also used on the async engine path.
+    /// </summary>
+    [TestMethod]
+    public async Task AddFileQuery_CustomPipeline_IsUsedOnAsyncPathAsync() {
+        using var env = new TestEnvironment();
+        env.CreateFile("a.txt", "x");
+
+        var customPipeline = new PatternPipeline(
+            new PatternInvariantRegistry([]),
+            new PatternCompilerRegistry());
+
+        var services = new ServiceCollection();
+        services.AddSingleton(customPipeline);
+        services.AddFileQuery();
+
+        await using var provider = services.BuildServiceProvider();
+        var engine = provider.GetRequiredService<IFileQueryEngine>();
+        var query = FileQuery.From(env.Root).Where("**/**").Build();
+
+        var results = await engine.ExecuteAsync(query, TestContext.CancellationToken)
+            .ToListAsync(TestContext.CancellationToken);
+        results.Should().BeEmpty();
     }
 
     /// <summary>

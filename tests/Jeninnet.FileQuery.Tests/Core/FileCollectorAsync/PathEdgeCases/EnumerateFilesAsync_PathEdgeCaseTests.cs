@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core.FileCollectorAsync.PathEdgeCases;
@@ -43,7 +42,7 @@ public class EnumerateFilesAsync_PathEdgeCaseTests {
         var results = await fileQueryEngine.ExecuteAsync(new(rootWithSlash, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("file.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.EndsWith("file.txt", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -71,14 +70,14 @@ public class EnumerateFilesAsync_PathEdgeCaseTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.ContainsSingle(results, static x => x.Contains("Test测试.txt", StringComparison.Ordinal));
-        TestAssertEx.ContainsSingle(results, static x => x.Contains("file😍.txt", StringComparison.Ordinal));
-        TestAssertEx.ContainsSingle(results, static x => x.Contains("Test😁.txt", StringComparison.Ordinal));
-        TestAssertEx.ContainsSingle(results, static x => x.Contains("Test07😅.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.Contains("Test测试.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.Contains("file😍.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.Contains("Test😁.txt", StringComparison.Ordinal));
+        results.Should().ContainSingle(static x => x.Contains("Test07😅.txt", StringComparison.Ordinal));
 
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("Test测试.log", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("file1😀.txT", StringComparison.Ordinal));
-        TestAssertEx.DoesNotContain(results, static x => x.Contains("file2👍.TXT", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("Test测试.log", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("file1😀.txT", StringComparison.Ordinal));
+        results.Should().NotContain(static x => x.Contains("file2👍.TXT", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -106,7 +105,7 @@ public class EnumerateFilesAsync_PathEdgeCaseTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>

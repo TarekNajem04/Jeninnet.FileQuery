@@ -187,7 +187,12 @@ All NuGet package versions are declared in `Directory.Packages.props`. Individua
 
 `Directory.Build.props` sets properties inherited by all projects:
 
-- `TargetFramework`: `net10.0`
+- `Version`: `2.1.0` (single source of truth for the product version; per-project `<Version>` tags are not used — `FileVersion`/`AssemblyVersion`/`PackageVersion` derive from it)
+
+- `RuntimeTargetFrameworks`: `net10.0;net11.0` (single source of truth for the standard supported runtime set)
+- Global default `TargetFrameworks`: `$(RuntimeTargetFrameworks)` (standard projects inherit this and declare no TFM list)
+- Exceptions keep an explicit TFM list and a comment: `netstandard2.0` for the Roslyn analyzer and code-fix host, and `net10.0` for the MSBuild task host, neither of which follows `RuntimeTargetFrameworks`
+- `scripts/build/check-runtime-tfms.ps1` rejects any project that hardcodes the standard set instead of using the property
 - `LangVersion`: `14.0`
 - `Nullable`: `enable`
 - `ImplicitUsings`: `enable`

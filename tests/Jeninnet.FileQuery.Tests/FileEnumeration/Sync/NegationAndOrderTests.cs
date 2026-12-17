@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.FileEnumeration.Sync;
@@ -124,9 +123,7 @@ public class NegationAndOrderTests {
         var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken)
                                     .ToList();
 
-        TestAssertEx.Contains(
-            result,
-            static x => x.EndsWith(Path.Combine("other", "keep", "inside.txt"), StringComparison.Ordinal));
+        result.Should().Contain(static x => x.EndsWith(Path.Combine("other", "keep", "inside.txt"), StringComparison.Ordinal));
     }
 
     /// <summary>

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Matchers;
@@ -331,5 +330,18 @@ public class GitIgnoreMatcherTests {
         var patterns = Compile(patterns: ["!**/*.txt"]);
 
         matcher.Match(patterns, CreateDirectoryContext(path: "bin/file3.txt")).IsSuccess().Should().BeTrue(because: "The 'bin' directory should be INCLUDED by the global '!**/*.txt' rule.");
+    }
+
+    /// <summary>Tests EdgeCase_EmptyPathShouldThrowForBareRootPattern.</summary>
+    [TestMethod]
+    public void EdgeCase_EmptyPathShouldThrowForBareRootPattern() {
+        // Arrange
+
+        // Act
+        static void act() => Compile(patterns: ["/"]);
+
+        // Assert
+        var exception = FluentActions.Invoking(act).Should().ThrowExactly<PatternException>().Which;
+        exception.Message.Should().Contain("bare '/' is not a valid pattern");
     }
 }

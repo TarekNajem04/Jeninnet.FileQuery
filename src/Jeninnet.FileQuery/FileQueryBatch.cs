@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery;
@@ -29,12 +28,15 @@ public sealed class FileQueryBatch {
     /// Initializes a batch from already built queries.
     /// </summary>
     /// <param name="queries">The queries in execution order.</param>
-    private FileQueryBatch(IReadOnlyList<FileQuery> queries) => _queries = queries;
+    private FileQueryBatch(IReadOnlyList<FileQuery> queries) {
+        _queries = queries;
+        Roots = [.. queries.Select(static query => query.RootPath)];
+    }
 
     /// <summary>
     /// Gets the root directory of each query in execution order.
     /// </summary>
-    public IReadOnlyList<string> Roots => [.. _queries.Select(static query => query.RootPath)];
+    public IReadOnlyList<string> Roots { get; }
 
     /// <summary>
     /// Builds and groups several fluent queries into one batch.

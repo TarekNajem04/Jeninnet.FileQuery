@@ -1,6 +1,6 @@
 # Quick Start
 
-Five minutes from installation to a working query. Every example uses the current v2.0.0 API.
+Five minutes from installation to a working query. Every example uses the current v2.1.0 API.
 
 Most snippets assume:
 
@@ -231,6 +231,70 @@ var assets = FileProviderQuery.From(provider)
 ```
 
 The adapter supports physical, embedded, and in-memory providers without copying files to disk.
+
+---
+
+## 11 — Start from the enclosing repository
+
+```csharp
+// From anywhere inside the working tree: root at the repo, load every ignore file.
+var files = FileQueryBuilder.FromRepository(@"C:\code\my-repo\src")
+    .Where("**", "!**/*.cs")
+    .Execute();
+```
+
+`FromRepository` finds the `.git` root (worktrees included), loads global excludes (including
+an auto-detected `core.excludesFile`), `.git/info/exclude`, and all `.gitignore` files —
+with zero configuration. Its CLI twin is `--repo`. See
+[Repository Queries](../guides/repository-queries.md).
+
+---
+
+## 12 — Stay safe with one call
+
+```csharp
+var safe = FileQuery.From(root)
+    .WithSafeDefaults()   // cycle-safe links + skip inaccessible + skip-on-error
+    .WithMaxDepth(4)       // every other option still applies normally
+    .Execute();
+```
+
+`WithSafeDefaults()` bundles the three safe choices without touching anything else, and
+later setters win per option. The CLI twin is `--safe`.
+
+---
+
+## 13 — Skip the usual junk in one call
+
+```csharp
+var files = FileQuery.From(root)
+    .WithStandardExcludes()          // .git, node_modules, bin, obj, ...
+    .Where("!src/keep.bin")          // explicit patterns always win
+    .Execute();
+```
+
+The 13-directory preset loads first, so ignore files and your own rules override it.
+The CLI twin is `--standard-excludes`. See [Git Ignore Files](../guides/gitignore-files.md).
+
+---
+
+## 14 — Export the matches
+
+```csharp
+using Jeninnet.FileQuery.Export;
+
+var result = FileQueryExport.CopyTo(
+    FileQuery.From(root).Where("**", "!**/*.cs").Execute(),
+    sourceRoot: root,
+    destination: @"C:\staging\drop",
+    options: new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Skip, DryRun: true));
+
+Console.WriteLine($"{result.FilesCopied} files, {result.BytesCopied} bytes");
+```
+
+Copies stream through temporary siblings (no truncated files on failure), multi-root batches
+scope by `RootPath`, and nothing is ever moved or deleted. See
+[Exporting Results](../guides/exporting-results.md).
 
 ---
 

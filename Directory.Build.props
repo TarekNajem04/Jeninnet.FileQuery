@@ -4,7 +4,15 @@
     (https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-reserved-and-well-known-properties?view=visualstudio)
     -->
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <!--
+        Single source of truth for the standard supported runtime set.
+        Projects that need the standard set use $(RuntimeTargetFrameworks) or inherit the global
+        default below; projects that need fewer or extra target frameworks keep an explicit list
+        and explain the exception (for example, netstandard2.0 for the Roslyn host, or net10.0
+        for the MSBuild task host).
+        -->
+        <RuntimeTargetFrameworks>net10.0;net11.0</RuntimeTargetFrameworks>
+        <TargetFrameworks>$(RuntimeTargetFrameworks)</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
         <!--<OutputPath>$(SolutionDir)output</OutputPath>-->
 
@@ -20,11 +28,14 @@
         <NoWarn>$(NoWarn);1701;1702;1016;2012</NoWarn>
 
         <!--
-		  https://www.tabsoverspaces.com/233608-stopping-msbuild-appending-targetframework-to-outputpath
-		  Stopping MSBuild appending TargetFramework to OutputPath
-		-->
-        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        Multi-targeting requires per-TFM output directories so each inner build (and each
+        project-reference resolution) uses its own binaries. Do not set
+        AppendTargetFrameworkToOutputPath=false here: sharing one folder across TFMs makes
+        project references resolve to the wrong TFM build (CS1705) and lets inner builds
+        overwrite each other.
+        -->
+        <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>true</AppendRuntimeIdentifierToOutputPath>
 
         <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
         <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
@@ -42,6 +53,15 @@
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>analyzers</IncludeAssets>
         </PackageReference>
+        <PackageReference Include="Roslynator.Analyzers">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="Roslynator.CodeAnalysis.Analyzers">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+        <PackageReference Include="Roslynator.Formatting.Analyzers">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
     </ItemGroup>
 
     <PropertyGroup>
@@ -58,6 +78,17 @@
         <Copyright>Copyright © Jeninnet</Copyright>
         <NeutralLanguage>nl-NL</NeutralLanguage>
 
+        <!-- Single source of truth for the product version. Individual .csproj files must not
+        declare their own <Version>; FileVersion/AssemblyVersion/PackageVersion derive from it.
+        Package Version Strategy
+        1.0.0  initial release
+        1.0.1  bug fix
+        1.2.0  new features
+        1.1.1  bug fix
+        2.0.0  breaking change
+        2.1.0  new features (.NET 11 target)
+        -->
+        <Version>2.1.0</Version>
         <FileVersion>$(Version)</FileVersion>
         <AssemblyVersion>$(Version)</AssemblyVersion>
         <PackageVersion>$(Version)</PackageVersion>

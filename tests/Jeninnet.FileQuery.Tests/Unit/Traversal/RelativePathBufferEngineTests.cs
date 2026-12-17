@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Traversal;
@@ -32,7 +31,7 @@ public class RelativePathBufferEngineTests {
 
         var results = engine.Execute(query, TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(results, 2);
+        results.Should().HaveCount(2);
         results.Should().Contain(static x => x.EndsWith("a.txt", StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith(System.IO.Path.Combine("sub", "c.txt"), StringComparison.Ordinal));
 
@@ -66,7 +65,7 @@ public class RelativePathBufferEngineTests {
 
         var results = engine.Execute(query, TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(results, 2);
+        results.Should().HaveCount(2);
         results.Should().Contain(x => x.EndsWith(System.IO.Path.Combine(relativeDeep), StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith("root-level.txt", StringComparison.Ordinal));
         File.Exists(results[0]).Should().BeTrue();
@@ -96,7 +95,7 @@ public class RelativePathBufferEngineTests {
 
         var results = engine.Execute(query, TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
         results.Should().Contain(static x => x.EndsWith("keep.txt", StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith("keep.md", StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith(System.IO.Path.Combine("sub", "keep.txt"), StringComparison.Ordinal));
@@ -122,7 +121,7 @@ public class RelativePathBufferEngineTests {
 
         var results = engine.Execute(query, TestContext.CancellationToken).ToList();
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
 
         var aIndex = results.FindIndex(static r => r.EndsWith("a.txt", StringComparison.Ordinal));
         var bIndex = results.FindIndex(static r => r.EndsWith("b.txt", StringComparison.Ordinal));

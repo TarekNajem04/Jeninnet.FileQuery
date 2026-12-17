@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Validation;
@@ -17,7 +16,7 @@ internal static class FileQueryValidator {
     /// <param name="fileSystem">The file system abstraction.</param>
     /// <param name="rootPath">The root directory path.</param>
     /// <param name="options">The execution options.</param>
-    /// <exception cref="ArgumentNullException">Thrown if rootPath or options are null.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if the root path is null/blank or options are null (current contract; normalization to argument exceptions is planned for the next major version).</exception>
     /// <exception cref="ArgumentException">Thrown if configuration is invalid.</exception>
     /// <exception cref="InvalidOperationException">Thrown if the root path is invalid.</exception>
     /// <exception cref="DirectoryNotFoundException">Thrown if the root path does not exist.</exception>

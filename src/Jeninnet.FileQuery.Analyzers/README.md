@@ -7,7 +7,7 @@ Design-time validation for `Jeninnet.FileQuery` pattern literals. Catch malforme
 Glob, and Regex patterns while you type instead of discovering them at runtime.
 
 ```xml
-<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.0.0" PrivateAssets="all" />
+<PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.1.0" PrivateAssets="all" />
 ```
 
 The package adds the analyzer and its code fix under `analyzers/dotnet/cs`; it has no runtime
@@ -26,6 +26,24 @@ using Jeninnet.FileQuery.Enums;
 var query = FileQuery.From(root)
     .Where(PatternKind.GitIgnore, ["src/[abc"]); // JNQ1001: missing closing bracket
 ```
+
+`JNQ1001` mirrors the engine's structural rules (trailing backslash, bracket and brace
+pairing, range syntax); regex literals carrying the `r:` prefix are exempt, as in the engine.
+
+`JNQ1002` — unsafe symlink policy (`SymlinkPolicy.Follow` has no cycle detection, so a
+cyclic tree can loop forever):
+
+```csharp
+using Jeninnet.FileQuery.Traversal;
+
+var query = FileQuery.From(root)
+    .WithSymlinkPolicy(SymlinkPolicy.Follow); // JNQ1002: use FollowWithCycleDetection
+```
+
+The fix rewrites `Follow` to `FollowWithCycleDetection` (reachability is unchanged; the
+cycle guard is added). `WithSafeDefaults()` is the one-call alternative. The rule also
+catches standalone `TraversalOptions`/`FileQueryOptions` constructions and bare `Follow`
+identifiers imported with `using static`.
 
 The analyzer inspects constant strings passed to `FileQueryBuilder.Where`, including:
 

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Integration;
@@ -223,5 +222,111 @@ public sealed class FileQueryBuilderTests : IDisposable {
     public void Should_Throw_When_RootPathDoesNotExist() {
         var builder = FileQuery.From(Path.Combine(_tempRoot, "does-not-exist"));
         FluentActions.Invoking(() => builder.Build()).Should().Throw<DirectoryNotFoundException>();
+    }
+
+    /// <summary>
+    /// Initializes the test environment.
+    /// </summary>
+    public void Init_Core() {
+        _tempRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(_tempRoot);
+    }
+
+    /// <summary>
+    /// Cleans up the test environment.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() {
+        if(Directory.Exists(_tempRoot)) {
+            Directory.Delete(_tempRoot, true);
+        }
+    }
+
+    /// <summary>Tests WithMaxDepth_ShouldUpdateDepth_AndRejectInvalidValues.</summary>
+    [TestMethod]
+    public void WithMaxDepth_ShouldUpdateDepth_AndRejectInvalidValues() {
+        var query = FileQuery.From(_tempRoot)
+            .WithMaxDepth(2)
+            .Build();
+
+        query.Options.MaxRecursionDepth.Should().Be(2);
+
+        FluentActions.Invoking(() => FileQuery.From(_tempRoot).WithMaxDepth(-2)).Should().ThrowExactly<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Tests WithTraversal_ShouldApplyStrategyAndSymlinkPolicy.</summary>
+    [TestMethod]
+    public void WithTraversal_ShouldApplyStrategyAndSymlinkPolicy() {
+        var traversal = new TraversalOptions(
+            Strategy: TraversalStrategy.BreadthFirst,
+            SymlinkPolicy: SymlinkPolicy.FollowWithCycleDetection);
+
+        var query = FileQuery.From(_tempRoot)
+            .WithTraversal(traversal)
+            .Build();
+
+        query.Options.Traversal.Strategy.Should().Be(TraversalStrategy.BreadthFirst);
+        query.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+        FluentActions.Invoking(() => FileQuery.From(_tempRoot).WithTraversal(null!)).Should().ThrowExactly<ArgumentNullException>();
+    }
+
+    /// <summary>Tests WithSymlinkPolicy_ShouldPreserveStrategyAndRejectInvalidValues.</summary>
+    [TestMethod]
+    public void WithSymlinkPolicy_ShouldPreserveStrategyAndRejectInvalidValues() {
+        var query = FileQuery.From(_tempRoot)
+            .WithTraversal(new TraversalOptions(Strategy: TraversalStrategy.BreadthFirst))
+            .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection)
+            .Build();
+
+        query.Options.Traversal.Strategy.Should().Be(TraversalStrategy.BreadthFirst);
+        query.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+
+        FluentActions.Invoking(() => FileQuery.From(_tempRoot).WithSymlinkPolicy((SymlinkPolicy)200))
+            .Should().ThrowExactly<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>Tests WithSymlinkPolicy_ShouldComposeWithWithTraversalAndSafeDefaults.</summary>
+    [TestMethod]
+    public void WithSymlinkPolicy_ShouldComposeWithWithTraversalAndSafeDefaults() {
+        var safeAfterPolicy = FileQuery.From(_tempRoot)
+            .WithSymlinkPolicy(SymlinkPolicy.Follow)
+            .WithSafeDefaults()
+            .Build();
+
+        safeAfterPolicy.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.FollowWithCycleDetection);
+
+        var policyAfterSafe = FileQuery.From(_tempRoot)
+            .WithSafeDefaults()
+            .WithSymlinkPolicy(SymlinkPolicy.Ignore)
+            .Build();
+
+        policyAfterSafe.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+        policyAfterSafe.Options.IgnoreInaccessible.Should().BeTrue();
+
+        var traversalAfterPolicy = FileQuery.From(_tempRoot)
+            .WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection)
+            .WithTraversal(new TraversalOptions(
+                Strategy: TraversalStrategy.BreadthFirst,
+                SymlinkPolicy: SymlinkPolicy.Ignore))
+            .Build();
+
+        traversalAfterPolicy.Options.Traversal.Strategy.Should().Be(TraversalStrategy.BreadthFirst);
+        traversalAfterPolicy.Options.Traversal.SymlinkPolicy.Should().Be(SymlinkPolicy.Ignore);
+    }
+
+    /// <summary>Tests IgnoreInaccessible_ShouldUpdateOptionAndDefaultRecovery_WhenDisabled.</summary>
+    [TestMethod]
+    public void IgnoreInaccessible_ShouldUpdateOptionAndDefaultRecovery_WhenDisabled() {
+        var explicitFalse = FileQuery.From(_tempRoot)
+            .IgnoreInaccessible(false)
+            .Build();
+
+        explicitFalse.Options.IgnoreInaccessible.Should().BeFalse();
+        explicitFalse.Options.ErrorRecovery.Action.Should().Be(FileQueryErrorAction.Abort);
+
+        var defaulted = FileQuery.From(_tempRoot).Build();
+
+        defaulted.Options.IgnoreInaccessible.Should().BeTrue();
+        defaulted.Options.ErrorRecovery.Action.Should().Be(FileQueryErrorAction.Skip);
     }
 }

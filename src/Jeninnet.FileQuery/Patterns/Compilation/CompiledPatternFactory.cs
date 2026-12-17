@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Patterns.Compilation;
@@ -19,12 +18,9 @@ namespace Jeninnet.FileQuery.Patterns.Compilation;
 /// <para>
 /// <strong>Performance design:</strong>
 /// When the caller already knows the <see cref="PatternKind"/>, the
-/// <c>Compile(PatternKind, …)</c> overloads bypass the
-/// <see cref="PatternCanonicalizer"/> → <see cref="PatternClassifier"/> chain
+/// <c>Compile(PatternKind, …)</c> overloads bypass the classification chain
 /// entirely and construct a <see cref="ClassifiedPatternSet"/> directly.
-/// This eliminates several intermediate heap allocations per call
-/// (a <see cref="HashSet{T}"/>, two <see cref="List{T}"/> instances,
-/// <see cref="CanonicalPatternSet"/>, and <see cref="ClassifiedPatternSet"/>).
+/// This eliminates several intermediate heap allocations per call.
 /// </para>
 /// </remarks>
 internal static class CompiledPatternFactory {
@@ -77,15 +73,8 @@ internal static class CompiledPatternFactory {
     /// <para>
     /// <strong>Performance:</strong> because the <see cref="PatternKind"/> is
     /// already known, this method constructs a <see cref="ClassifiedPatternSet"/>
-    /// directly without routing through <see cref="PatternCanonicalizer"/> or
-    /// <see cref="PatternClassifier"/>. The following intermediate allocations
-    /// are eliminated per call:
-    /// <list type="bullet">
-    ///   <item><see cref="CanonicalPatternInput"/> with an <c>ImmutableDictionary</c></item>
-    ///   <item><see cref="CanonicalPatternSet"/> and its internal <see cref="HashSet{T}"/></item>
-    ///   <item><see cref="ClassifiedPatternSet"/> produced by the classifier</item>
-    ///   <item>The temporary <see cref="Dictionary{TKey,TValue}"/> used to feed the canonicalizer</item>
-    /// </list>
+    /// directly without routing through the classifier. The intermediate
+    /// canonicalization and classification allocations are eliminated per call.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">
@@ -142,6 +131,7 @@ internal static class CompiledPatternFactory {
     /// original evaluation order.
     /// </summary>
     /// <param name="configuration">The configuration to compile.</param>
+    /// <param name="pipeline">The pipeline to compile with, or <see langword="null"/> for the shared default pipeline.</param>
     /// <remarks>
     /// <para>
     /// <strong>Performance:</strong> the previous implementation used
@@ -151,8 +141,10 @@ internal static class CompiledPatternFactory {
     /// that appends directly into one pre-allocated <see cref="List{T}"/>.
     /// </para>
     /// </remarks>
-    public static ICompiledPatternSet CompileSet(MatchingConfiguration configuration) {
+    public static ICompiledPatternSet CompileSet(MatchingConfiguration configuration, PatternPipeline? pipeline = null) {
         ArgumentNullException.ThrowIfNull(configuration);
+
+        var effectivePipeline = pipeline ?? Pipeline;
 
         // Count total patterns across all kinds to pre-size the result list.
         // This avoids list resizing during accumulation.
@@ -187,7 +179,7 @@ internal static class CompiledPatternFactory {
                 continue;
             }
 
-            var compiled = Pipeline.Compile(new ClassifiedPatternSet { Patterns = classifiedPatterns });
+            var compiled = effectivePipeline.Compile(new ClassifiedPatternSet { Patterns = classifiedPatterns });
 
             // Direct indexed loop — avoids foreach enumerator boxing over
             // the ICompiledPatternSet interface (same fix as matcher hot paths).

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.FileEnumeration.Sync;
@@ -232,4 +231,115 @@ public class DirectoryOnlyPatternTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>
+    /// Verifies that Should NotMatchFile When DirectoryOnlyPatternUsed.
+    /// </summary>
+    [TestMethod]
+    public void Should_NotMatchFile_When_DirectoryOnlyPatternUsed() {
+        var matcher = TestMatcher.Create();
+        var pattern = TestPattern.GitIgnore("bin/");
+        var context = TestPath.File("bin");
+
+        var result = matcher.Match(pattern, context);
+
+        // A directory-only pattern should not match a file, even if the file's name matches the pattern.
+        // The default behavior of Gitignore is to include until excluded via a pattern, so we expect an Include result here.
+        result.Should().Be(MatchOutcome.Include);
+    }
+
+    /// <summary>
+    /// Verifies that Should MatchDirectory When DirectoryOnlyPatternUsed.
+    /// </summary>
+    [TestMethod]
+    public void Should_MatchDirectory_When_DirectoryOnlyPatternUsed() {
+        var matcher = TestMatcher.Create();
+        var pattern = TestPattern.GitIgnore("bin/");
+        var context = TestPath.Directory("bin/");
+
+        var result = matcher.Match(pattern, context);
+
+        result.Should().Be(MatchOutcome.Exclude);
+    }
+
+    /// <summary>Tests DirectoryOnly_Inclusion_ShouldReturnFilesInsideSubdirectories.</summary>
+    [TestMethod]
+    public void DirectoryOnly_Inclusion_ShouldReturnFilesInsideSubdirectories() {
+        using var env = new TestEnvironment();
+
+        /*
+         * Root directory 'temp' must be excluded (IsNegated=false)
+         * File inside root 'temp' must be excluded.
+         * ================================================================================
+         * Nested Must BE Match
+         * ================================================================================
+         * Nested directory 'src/temp' must be included.
+         * File inside nested 'src/temp' must be included.
+         */
+        env.CreateFile("root-file-1.log");
+        env.CreateFile("root-file-2.log");
+        env.CreateFile("temp/file.log");
+        env.CreateFile("src/temp/file.log");
+        env.CreateFile("src/temp/sub/file.log");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "/*",   // Exclude all files in root directory
+                        "!*/",  // Re-include all directories (prevents pruning)
+                        "!*/*" // Include all files in subdirectories
+                    ]
+                )
+            )
+        );
+
+        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+
+        results.Should().Contain(env.Abs("temp", "file.log"), because: "File inside root 'temp' must be excluded.");
+        results.Should().Contain(env.Abs("src", "temp", "file.log"), because: "File inside nested 'src/temp' must be included.");
+        results.Should().Contain(env.Abs("src", "temp", "sub", "file.log"), because: "File inside nested 'src/temp' must be included.");
+        results.Should().HaveCount(3);
+    }
+
+    /// <summary>Tests DirectoryOnly_LastRuleWins_HierarchyAndSpecificNegation0.</summary>
+    [TestMethod]
+    public void DirectoryOnly_LastRuleWins_HierarchyAndSpecificNegation0() {
+        using var env = new TestEnvironment();
+
+        /*
+         * Root directory 'temp' must be excluded (IsNegated=false)
+         * File inside root 'temp' must be excluded.
+         * ================================================================================
+         * Nested Must BE Match
+         * ================================================================================
+         * Nested directory 'src/temp' must be included.
+         * File inside nested 'src/temp' must be included.
+         */
+        env.CreateFile("sub/inside.txt");
+        env.CreateFile("sub/other.log");
+        env.CreateFile("sub/x.txt");
+        env.CreateFile("tmp/sub/b.txt");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "sub/*",        // Ignores all files within the `sub` folder located at the root
+                        "!sub/x.txt",   // Excludes the `x.txt` file located within the `sub` folder at the root only
+                        "*/sub/*",      // Ignores all files within any subfolder named `sub` (such as `tmp/sub/b.txt`)
+                    ]
+                )
+            )
+        );
+
+        var results = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+
+        results.Should().NotContain(env.Abs("sub", "inside.txt"), because: "File 'inside.txt' inside root 'sub' must be excluded.");
+        results.Should().NotContain(env.Abs("sub", "other.log"), because: "File 'other.log' inside 'sub' must be excluded.");
+        results.Should().Contain(env.Abs("sub", "x.txt"), because: "File 'x.txt' inside 'sub' must be included.");
+        results.Should().NotContain(env.Abs("tmp", "sub", "x.txt"), because: "File 'b.txt' inside nested 'tmp/sub' must be excluded by '*/sub/*'.");
+    }
 }

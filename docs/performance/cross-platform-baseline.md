@@ -2,7 +2,12 @@
 
 This page records the cross-platform traversal comparison captured during the **Jeninnet.FileQuery
 1.5.0** cycle (.NET 10.0.14). The same measured baseline is the regression reference for v2.0.0,
-which does not change the traversal hot path.
+which does not change the traversal hot path. It carries forward to v2.1.0, whose hot path is
+likewise unchanged (2.1 adds the net11.0 target and watch mode; matching/traversal code is
+untouched) — with one tooling caveat recorded below: BenchmarkDotNet 0.15.8 (latest stable)
+does not recognize the net11.0 runtime, so synthetic `.NET 11` benchmark legs are blocked until
+a BDN release with .NET 11 support ships. The .NET 11 evidence for v2.1 is the soak reference
+(see [Long-Running Stability](long-running-stability.md), .NET 11 run).
 
 The comparison covers Windows x64, Ubuntu x64, and macOS Arm64. Two datasets are used because
 they answer different questions:
@@ -143,6 +148,9 @@ then the controlled reference is Windows and the three-OS evidence is the checko
   differ per platform and over time.
 - **No Linux/macOS synthetic run yet** in this branch: the harness exists and is wired into the
   suite; the scheduled workflow will publish those rows.
+- **No .NET 11 synthetic legs yet**: BenchmarkDotNet 0.15.8 (latest stable as of 2026-12-16)
+  crashes in toolchain validation on `net11.0` (`GetRuntimeVersion not implemented`), so the
+  scheduled matrix and local runs stay on `net10.0` until BDN ships .NET 11 support.
 
 ---
 

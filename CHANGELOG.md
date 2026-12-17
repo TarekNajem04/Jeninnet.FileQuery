@@ -5,6 +5,75 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - Unreleased
+
+### Added
+
+- **.NET 11 target**: `RuntimeTargetFrameworks` is now `net10.0;net11.0`. The core,
+  CommandLine, DependencyInjection, FileProviders, Tooling, and global tool packages ship both
+  targets; the MSBuild task package stays `net10.0` (it runs inside the MSBuild host) and the
+  Roslyn analyzer/code-fix stays `netstandard2.0` (Roslyn host requirement). CI builds, tests,
+  AOT smoke, and soak run on both frameworks.
+- **Watch mode**: new `Jeninnet.FileQuery.Watching.FileQueryWatcher` re-runs a query when the
+  filesystem changes and reports added/removed/modified matches (debounced, physical
+  filesystems only). See `docs/guides/watch-queries.md`.
+- **Repository-aware queries**: new `FileQueryBuilder.FromRepository` roots a query at the
+  enclosing Git repository and loads its ignore files with global-excludes auto-detection
+  (`core.excludesFile` + XDG default); new `--repo` CLI flag. See
+  `docs/guides/repository-queries.md`.
+- **`filequery doctor`**: new `doctor` subcommand diagnoses "why excluded / why zero results"
+  with a sectioned report (root, ignore files, pattern positions, resolved policy, bounded
+  probe) and a machine-readable `reason:` + exit code (0 healthy, 3 found, 2 usage). See
+  `docs/guides/doctor.md`.
+- **Safe traversal preset**: new `FileQueryBuilder.WithSafeDefaults()` bundles
+  `FollowWithCycleDetection`, `IgnoreInaccessible(true)`, and the `Skip` error policy
+  (last-writer-wins per option); new `--safe` CLI flag (an explicit `--symlinks` wins).
+  See `docs/runtime/traversal-model.md`.
+- **Standard excludes preset**: new `FileQueryBuilder.WithStandardExcludes()` excludes the
+  curated junk-directory set with the lowest precedence; new `--standard-excludes` CLI flag
+  (implies ignore-file loading). See `docs/guides/gitignore-files.md`.
+- **Result materialization**: new `FileQueryExport.CopyTo` recreates the matched relative
+  tree (files + yielded directories, byte-identical) with explicit overwrite policy
+  (`FailIfExists` default), dry-run counts, progress, and cancellation without partial files;
+  multi-root batches scope by `RootPath`. Copy-only: move/delete stay out of scope. See
+  `docs/guides/exporting-results.md`.
+- **Reusable query profiles**: new `--config` JSON profiles (comments + trailing commas
+  allowed, case-insensitive keys, unknown keys fail); CLI-overrides-file precedence;
+  trim-safe binding for AOT; safe to commit (settings only). See
+  `docs/guides/query-profiles.md`.
+- **Result materialization, async + timestamps**: new `FileQueryExport.CopyToAsync`
+  overloads mirror `CopyTo` without blocking async hosts; opt-in
+  `FileQueryCopyOptions.PreserveTimestamps` (and CLI `--preserve-timestamps`) keeps source
+  modification times on copied files and recreated directories. See
+  `docs/guides/exporting-results.md`.
+- **Traversal safety budgets**: opt-in `FileQueryBuilder.WithLimits(new FileQueryLimits(...))`
+  bounds entries examined, matched bytes, and duration; exceeding a budget throws
+  `FileQueryLimitExceededException` (with `Kind`) instead of truncating silently. CLI flags
+  `--max-entries`/`--max-bytes`/`--max-duration-seconds` (and profile keys); `doctor`
+  reports `limit-exceeded`. See `docs/runtime/traversal-model.md`.
+- **Aggregated pattern validation**: `PatternPipeline.ValidateAll` and
+  `PatternInspector.ValidateAll` collect every pattern failure (position/segment/reason)
+  in one pass; `doctor` lists all invalid patterns and the MSBuild task reports one
+  `JNQ2001` per malformed pattern based on full compilation. Execution still fails fast.
+
+### Changed
+
+- **Analyzer guardrail `JNQ1002`**: direct `SymlinkPolicy.Follow` selections now warn at
+  design time (with a code fix to `FollowWithCycleDetection`); `JNQ1001` structural rules
+  now mirror the engine exactly (regex `r:` exemption and brace pairing included).
+- **Obsolete public types**: `CanonicalPattern`, `CanonicalPatternSet`,
+  `PatternSyntaxException`, and `TokenKind` are marked `[Obsolete]` for removal in the
+  next major; internal dead scaffolding behind them was removed.
+- **`FileQueryOptionsConfig` constructor** gained a trailing optional `Limits` parameter
+  (source-compatible; precompiled positional callers should recompile).
+- **`CopyTo` dry runs are fully write-free** (directory entries no longer create
+  destination directories), and an undefined `FileQueryCopyPolicy` value now throws
+  `ArgumentOutOfRangeException` instead of falling through to overwrite behavior.
+- **`doctor` diagnostics expanded**: change-baseline options on the command line,
+  worktree-aware `info/exclude`/config resolution, effective global-excludes display,
+  standard-excludes reporting, budget-bounded nested scan, and a `warnings:` line for
+  unreadable ignore sources and invalid dropped rules.
+
 ## [2.0.0] - 2026-11-02
 
 ### Breaking Changes
@@ -96,8 +165,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Duplication Elimination**: Extracted the shared brace scanner, traversal entry-processing step, and plan telemetry helpers. Sonar now reports zero duplicated lines and blocks, with no new issues.
 - **Release Packaging**: The tag publish workflow now includes `Jeninnet.FileQuery.Analyzers`, packs all eight packages, and ships the LICENSE file plus symbol packages for the six library/tool packages. CI validates the analyzer package and keeps the Sonar coverage exclusions aligned with the local script.
 - **Release Documentation**: Refreshed the current-release status, release checklist, Sonar baseline, package-version examples, architecture notice, and stale internal version references.
-- **Capability Review**: Added `docs/articles/library-capability-review.md`, comparing the library with `Microsoft.Extensions.FileSystemGlobbing`, `DotNet.Glob`, gitignore parsers, BCL enumeration, and `fd`/`ripgrep`, with a prioritized backlog and an audit of the published claims.
-- **Capability Review Refresh**: Updated the review to the v2.0.0 state: metadata/filters, `.gitignore` ingestion, single-path matching, directory results, `IFileProvider`, brace expansion, sync cancellation, JSON, analyzers, AOT, and MSBuild/SARIF are marked shipped; the claims audit is closed; Phase 2 statuses now reflect delivery by H-02/H-03/H-04; and both release checklists require the docs/claims/API checks.
+- **Capability Review**: Added `docs/articles/library-capability-review.md`, an internal-facing capability inventory with a prioritized backlog and an audit of the published claims (peer comparisons are kept in the internal knowledge base).
+- **Capability Review Refresh**: Updated the review to the v2.0.0 state: metadata/filters, `.gitignore` ingestion, single-path matching, directory results, `IFileProvider`, brace expansion, sync cancellation, JSON, analyzers, AOT, and MSBuild/SARIF are marked shipped; the claims audit is closed; Phase 2 statuses now reflect delivery by the telemetry, analyzer, and AOT work; and both release checklists require the docs/claims/API checks.
 - **Documentation Refresh**: Rebuilt the documentation landing page and onboarding flow, added common recipes and error-handling guides, fixed stale API examples in quick-start/runtime/observability pages, added Runtime and Contributing navigation, and linked the published documentation from the root README.
 - **Native Enumeration Decision**: Rejected platform-specific enumeration for v2.0.0. .NET already wraps `FindFirstFileExW`/`getdents64`/`readdir`; the addressable ceiling is a fraction of the 7.29 ms BCL baseline, while three OS-specific implementations would add unsafe code, semantic drift risk, and a permanent verification matrix. The measurements and revisit criteria are recorded in `docs/performance/native-enumeration-research.md`.
 
@@ -198,8 +267,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [1.3.0] - 2026-07-26
 
 > **Historical correction:** The three capabilities below were announced in the 1.3.0 entry but
-> were not backed by shipped code at the time. They were delivered in v2.0.0 by H-02 (telemetry),
-> H-03 (Roslyn analyzers), and H-04 (Native AOT validation). See the v2.0.0 entry.
+> were not backed by shipped code at the time. They were delivered in v2.0.0 (telemetry,
+> Roslyn analyzers, and Native AOT validation). See the v2.0.0 entry.
 
 ### Added
 

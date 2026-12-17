@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core;
@@ -86,8 +85,8 @@ public sealed class Phase2CoverageDeepDiveTests {
     [TestMethod]
     public void TraversalFrontier_EmptyPopDequeue_ShouldThrow() {
         using var frontier = new TraversalFrontier();
-        TestAssertEx.Throws<InvalidOperationException>(() => frontier.Pop());
-        TestAssertEx.Throws<InvalidOperationException>(() => frontier.Dequeue());
+        FluentActions.Invoking(() => frontier.Pop()).Should().ThrowExactly<InvalidOperationException>();
+        FluentActions.Invoking(() => frontier.Dequeue()).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>
@@ -203,7 +202,7 @@ public sealed class Phase2CoverageDeepDiveTests {
         var builder = FileQueryBuilder.From(env.Root).UsingGlob();
 
         // Adding GitIgnore to a Glob-specific builder should throw
-        TestAssertEx.Throws<InvalidOperationException>(() => builder.Where(PatternKind.GitIgnore, ["/out/"]));
+        FluentActions.Invoking(() => builder.Where(PatternKind.GitIgnore, ["/out/"])).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>
@@ -266,7 +265,7 @@ public sealed class Phase2CoverageDeepDiveTests {
     public void FileQueryBuilder_Build_ShouldThrowOnMissingRoot() {
         using var env = new TestEnvironment();
         var builder = new FileQueryBuilder("   ", FileSystem.Instance);
-        TestAssertEx.Throws<InvalidOperationException>(() => builder.Build());
+        FluentActions.Invoking(() => builder.Build()).Should().ThrowExactly<InvalidOperationException>();
     }
 
     /// <summary>

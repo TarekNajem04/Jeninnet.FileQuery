@@ -155,6 +155,24 @@ entry. Pattern matching contributes a small fraction of this time.
 
 ---
 
+## Pathological patterns stay polynomial
+
+Segment matching is iterative (last-star backtracking), never recursive. A pattern such as
+`*a*a*a*a*a*a*b` against a 200-character run of `a` — the classic exponential shape for
+naive recursive glob matchers — completes in microseconds and allocates nothing
+(`GlobMatcherBenchmark`, local Short run, .NET 10):
+
+| Method | Mean | Allocated |
+|---|---|---|
+| `Match` (ordinary `**/*.cs`) | 288 ns | 0 B |
+| `MatchHostileNoMatch` (6 stars, 200 chars, no match) | 2.4 µs | 0 B |
+| `MatchHostileMatch` (same run + terminator) | 3.9 µs | 0 B |
+
+The bound is algorithmic (polynomial in pattern × segment length), so no wall-clock timeout
+exists for Glob matching; Regex patterns keep their documented one-second timeout.
+
+---
+
 ## Conclusion
 
 Jeninnet.FileQuery provides a high-performance foundation for file system

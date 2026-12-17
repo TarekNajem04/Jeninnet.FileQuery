@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core.FileCollectorAsync.RecursionDepth;
@@ -46,8 +45,8 @@ public class EnumerateFilesAsync_RecursionDepthTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.ContainsSingle(results, static x => x.EndsWith("root.txt", StringComparison.Ordinal));
-        TestAssertEx.HasCount(results, 1);
+        results.Should().ContainSingle(static x => x.EndsWith("root.txt", StringComparison.Ordinal));
+        results.Should().HaveCount(1);
     }
 
     /// <summary>
@@ -80,9 +79,9 @@ public class EnumerateFilesAsync_RecursionDepthTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 2);
-        TestAssertEx.Contains(results, static x => x.EndsWith("a.txt", StringComparison.Ordinal));
-        TestAssertEx.Contains(results, static x => x.EndsWith(Path.Combine("sub", "b.txt"), StringComparison.Ordinal));
+        results.Should().HaveCount(2);
+        results.Should().Contain(static x => x.EndsWith("a.txt", StringComparison.Ordinal));
+        results.Should().Contain(static x => x.EndsWith(Path.Combine("sub", "b.txt"), StringComparison.Ordinal));
         results.Should().NotContain(static x => x.EndsWith(Path.Combine("deeper", "c.txt"), StringComparison.Ordinal));
     }
 
@@ -119,7 +118,7 @@ public class EnumerateFilesAsync_RecursionDepthTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 4); // 2 root + 2 at depth 1
+        results.Should().HaveCount(4); // 2 root + 2 at depth 1
         results.Should().NotContain(static x => x.Contains("A2", StringComparison.Ordinal));
         results.Should().NotContain(static x => x.Contains("B2", StringComparison.Ordinal));
     }

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Patterns.Compilation;
@@ -33,6 +32,28 @@ public class GlobPatternCompilerTests {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Glob, "**/*.cs");
 
         compiledPatternSets.Should().HaveCount(1, "because we compiled a single pattern string");
+        var compiledPattern = compiledPatternSets[0];
+
+        compiledPattern.Segments[0].Should().ContainSingle(static x => x is RecursiveWildcardToken);
+    }
+
+    /// <summary>Tests SingleStar_ShouldProduceWildcardToken.</summary>
+    [TestMethod]
+    public void SingleStar_ShouldProduceWildcardToken() {
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Glob, "*.cs");
+
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
+        var compiledPattern = compiledPatternSets[0];
+
+        compiledPattern.Segments[0].Should().ContainSingle(static x => x is WildcardToken);
+    }
+
+    /// <summary>Tests DoubleStar_ShouldProduceRecursiveWildcardToken.</summary>
+    [TestMethod]
+    public void DoubleStar_ShouldProduceRecursiveWildcardToken() {
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Glob, "**/*.cs");
+
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
         var compiledPattern = compiledPatternSets[0];
 
         compiledPattern.Segments[0].Should().ContainSingle(static x => x is RecursiveWildcardToken);

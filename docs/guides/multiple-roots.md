@@ -60,3 +60,33 @@ in execution order.
 
 The asynchronous batch (`ExecuteAsync` / `ExecuteEntriesAsync`) follows the same ordering and
 root semantics.
+
+---
+
+## Per-root options and error isolation
+
+Each query is configured independently, so roots can mix policies — for example, one legacy
+tree with plain matching next to a repository with full ignore loading:
+
+```csharp
+var batch = FileQueryBatch.From(
+    FileQuery.From(@"C:\legacy").UsingGlob().Where(PatternKind.Glob, ["**/*.cs"]),
+    FileQuery.From(@"C:\repo").UseGitIgnoreFiles().WithSafeDefaults());
+
+foreach (var entry in batch.ExecuteEntries())
+{
+    Console.WriteLine($"{entry.RootPath} | {entry.RelativePath}");
+}
+```
+
+A failure that aborts one root (for example a missing directory) surfaces immediately and
+does not silently alter the remaining roots.
+
+---
+
+## Exporting a batch
+
+`ExecuteEntries()` carries each entry's `RootPath`, so
+[`FileQueryExport.CopyTo`](../guides/exporting-results.md) recreates every root's subtree
+under one destination without collisions — unless two roots contain the same relative
+path, which fails loudly under the default policy instead of silently overwriting.

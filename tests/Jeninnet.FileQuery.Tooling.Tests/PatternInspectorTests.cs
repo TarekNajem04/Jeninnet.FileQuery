@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.Text.Json;
@@ -287,5 +286,44 @@ public sealed class PatternInspectorTests {
         FluentActions.Invoking(() => PatternInspector.Classify(null!)).Should().Throw<ArgumentNullException>();
         FluentActions.Invoking(() => PatternInspector.Validate(null!)).Should().Throw<ArgumentNullException>();
         FluentActions.Invoking(() => PatternInspector.Inspect(null!)).Should().Throw<ArgumentNullException>();
+    }
+
+    /// <summary>
+    /// Verifies aggregated validation aligns results index-for-index with the input.
+    /// </summary>
+    [TestMethod]
+    public void ValidateAll_ShouldAlignResultsWithInput() {
+        var results = PatternInspector.ValidateAll(["*.cs", "[a-", "a\\"]);
+
+        results.Should().HaveCount(3);
+        results[0].IsValid.Should().BeTrue();
+        results[1].IsValid.Should().BeFalse();
+        results[1].Position.HasValue.Should().BeTrue();
+        results[2].IsValid.Should().BeFalse();
+        results[2].Position.HasValue.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Verifies that aggregated validation reaches the full compilation pipeline:
+    /// invariant violations and malformed regexes that are structurally fine still fail.
+    /// </summary>
+    [TestMethod]
+    public void ValidateAll_ShouldRejectInvariantAndRegexFailures() {
+        var results = PatternInspector.ValidateAll(["**a", "*.cs", "r:("]);
+
+        results.Should().HaveCount(3);
+        results[0].IsValid.Should().BeFalse();
+        results[0].Error.Should().NotBeNull();
+        results[1].IsValid.Should().BeTrue();
+        results[2].IsValid.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Verifies that a null element in aggregated validation is rejected.
+    /// </summary>
+    [TestMethod]
+    public void ValidateAll_ShouldRejectNullElement() {
+        FluentActions.Invoking(() => PatternInspector.ValidateAll(["*.cs", null!]))
+            .Should().Throw<ArgumentNullException>();
     }
 }

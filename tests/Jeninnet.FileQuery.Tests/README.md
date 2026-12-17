@@ -127,7 +127,6 @@ are specific to this repository.
 
 | File | Purpose |
 |------|---------|
-| `TestAssertEx.cs` | Custom assertion helpers (`Throws<T>`, `DoesNotContain`, `ContainsSingle`, etc.). |
 | `TestPath.cs` | Forward-slash path builder for cross-platform test assertions. |
 | `TestPattern.cs` | Factory for constructing compiled patterns from raw strings. |
 | `TestMatcher.cs` | Factory for creating `HybridPathMatcher` instances. |
@@ -238,7 +237,6 @@ Should_Cancel_When_DuringDeepRecursion_Async      ✓
 
 ```
 TestEnvironment          ✓
-TestAssertEx             ✓
 TestPathUtils            ✓
 TestEnvironmentTests     ✗  (helpers are not test classes)
 ```
@@ -321,10 +319,10 @@ public void Should_ReturnEmptySet_When_InputIsEmpty() {
     var input = "";
 
     // Act
-    var result = PatternCanonicalizer.Canonicalize(input);
+    var result = PatternClassifier.Classify(input);
 
     // Assert
-    result.Should().BeEmpty();
+    result.Should().Be(PatternKind.GitIgnore);
 }
 ```
 
@@ -334,7 +332,7 @@ Before writing helper code, check `Shared/` for existing utilities:
 
 - Need a temp directory? → Use `TestEnvironment`.
 - Need path assertions? → Use `TestPathUtils.ToForwardSlash()`.
-- Need to assert exceptions? → Use `TestAssertEx.Throws<T>()`.
+- Need to assert exceptions? → Use `FluentActions.Invoking(...).Should().ThrowExactly<T>()`.
 - Need a compiled pattern? → Use `TestPattern.GitIgnore()` or `TestPattern.Glob()`.
 
 ### Step 6: Verify
@@ -366,7 +364,7 @@ Prefer fluent assertions and custom helpers over generic boolean checks:
 ```csharp
 // Good
 result.Should().Contain(x => x.EndsWith("expected.txt"));
-TestAssertEx.DoesNotContain(result, x => x.Contains("bin"));
+result.Should().NotContain(x => x.Contains("bin"));
 
 // Bad
 (result.Count > 0).Should().BeTrue();
@@ -406,7 +404,7 @@ public void Should_EnumerateOnlyRoot_When_MaxDepthZero() {
     var results = engine.Execute(query).ToList();
 
     // Assert
-    TestAssertEx.HasCount(results, 1);
+    results.Should().HaveCount(1);
     result.Should().Contain(x => x.EndsWith("root.txt"));
 }
 ```

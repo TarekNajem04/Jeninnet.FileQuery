@@ -4,6 +4,8 @@
 
 - the root `.gitignore`;
 - nested `.gitignore` files (parent before child);
+- ancestor `.gitignore` files between the repository root and the query root, when the
+  query root is inside a Git working tree (rebased onto the query root, wildcards included);
 - `.git/info/exclude` when the query root is inside a Git working tree;
 - an optional global excludes file.
 
@@ -50,7 +52,8 @@ Precedence follows Git's last-match-wins model:
 
 1. global excludes;
 2. `.git/info/exclude`;
-3. root `.gitignore`;
+3. ancestor `.gitignore` files (repository root toward the query root), then the root
+   `.gitignore`;
 4. nested `.gitignore` files, parents before children;
 5. the query's own explicit patterns.
 
@@ -73,17 +76,58 @@ dotnet-filequery --root ./repo --ignore-files --global-ignore ~/.config/git/igno
 `--global-ignore` requires `--ignore-files`. When no patterns are supplied, the CLI removes its
 implicit include-all fallback so the loaded ignore rules can exclude files.
 
+## Standard excludes
+
+`WithStandardExcludes()` (or `--standard-excludes`) excludes one curated set of well-known
+junk directories with a single call and the lowest precedence, so explicit patterns and
+ignore files always win:
+
+```csharp
+var files = FileQuery.From(root)
+    .WithStandardExcludes()
+    .Execute();
+```
+
+```bash
+dotnet-filequery --root ./repo --standard-excludes
+dotnet-filequery --root ./repo --standard-excludes --ignore-files --patterns "!dist/keep.txt"
+```
+
+| Directory | Rationale |
+|---|---|
+| `.git/` | Git metadata (also hard-excluded by the engine; listed for transparency) |
+| `.hg/` | Mercurial metadata |
+| `.svn/` | Subversion metadata |
+| `node_modules/` | Restored JavaScript dependencies |
+| `bin/` | .NET build output |
+| `obj/` | .NET intermediate output |
+| `artifacts/` | Build and publish staging |
+| `TestResults/` | Test run outputs |
+| `packages/` | Restored NuGet packages (legacy layout) |
+| `dist/` | JavaScript and packaging output |
+| `build/` | Generic build output |
+| `out/` | Generic build output |
+| `target/` | Rust and Java build output |
+
+The set is curated, not exhaustive. Every entry is directory-only, so it matches at any
+depth and prunes whole subtrees. A negation re-includes below a preset directory
+(`!node_modules/keep/` still yields `keep/`). The flag implies ignore-file loading and
+composes with `--ignore-files`, `--global-ignore`, and `--repo`.
+
 ---
 
 ## Limits
 
 - Ignore files are read when the query plan is built; changes made during enumeration are not
   observed.
-- A query rooted inside a repository loads `.git/info/exclude` only where repository-relative
-  rules can be rebased onto the query root. Rules outside the root are dropped; unanchored rules
-  still apply below it.
+- A query rooted inside a repository rebases `.git/info/exclude` and ancestor `.gitignore`
+  rules segment by segment: literal segments must align, single-segment wildcards consume
+  one prefix segment when they match it, and `**` absorbs the remaining prefix. Rules that
+  cannot affect the query root are dropped; unanchored rules still apply below it.
 - The engine's negation traversal is intentionally more permissive than Git for in-memory
   patterns such as `**` combined with `!file.txt`. File ingestion avoids reading nested ignore
   files inside an ignored directory, but the general matching semantics remain the engine's
   documented last-match-wins behavior.
-- There is no `core.excludesFile` discovery; supply the path explicitly.
+- `core.excludesFile` is discovered automatically only by repository-aware queries (see
+  [Repository queries](repository-queries.md)); otherwise supply the path explicitly via
+  `GlobalExcludesFile` / `--global-ignore`.

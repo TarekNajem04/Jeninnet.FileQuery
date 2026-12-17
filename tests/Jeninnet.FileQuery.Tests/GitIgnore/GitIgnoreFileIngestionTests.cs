@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.GitIgnore;
@@ -295,6 +294,105 @@ public sealed class GitIgnoreFileIngestionTests {
         environment.CreateFiles("sub/drop.txt", "sub/keep.txt");
 
         QuerySubdirectory(environment, "sub").Should().Equal("drop.txt", "keep.txt");
+    }
+
+    /// <summary>
+    /// A leading-double-star anchored rule applies below a subdirectory query.
+    /// </summary>
+    [TestMethod]
+    public void InfoExclude_LeadingDoubleStar_AppliesBelowSubdirectoryQuery() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", "**/*.bak\n");
+        environment.CreateFiles("sub/drop.bak", "sub/keep.txt");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("keep.txt");
+    }
+
+    /// <summary>
+    /// A wildcard first segment that matches the query-root segment rebases onto the root.
+    /// </summary>
+    [TestMethod]
+    public void InfoExclude_WildcardFirstSegment_RebasesBelowRoot() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", "*/temp/\n");
+        environment.CreateFiles("sub/temp/drop.txt", "sub/keep.txt");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("keep.txt");
+    }
+
+    /// <summary>
+    /// A wildcard first segment that cannot match the query-root segment is dropped.
+    /// </summary>
+    [TestMethod]
+    public void InfoExclude_WildcardFirstSegmentNonMatching_IsIgnoredBelowRoot() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", "z*/temp/\n");
+        environment.CreateFiles("sub/temp/drop.txt", "sub/keep.txt");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("keep.txt", "temp/drop.txt");
+    }
+
+    /// <summary>
+    /// A middle double-star absorbs the remaining prefix and keeps any-depth meaning.
+    /// </summary>
+    [TestMethod]
+    public void InfoExclude_MiddleDoubleStar_RebasesBelowRoot() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", "a/**/temp/\n");
+        environment.CreateFiles("a/b/temp/drop.txt", "a/b/keep.txt");
+
+        QuerySubdirectory(environment, "a/b").Should().Equal("keep.txt");
+    }
+
+    /// <summary>
+    /// An unanchored directory wildcard matching the query-root segment excludes the root.
+    /// </summary>
+    [TestMethod]
+    public void InfoExclude_UnanchoredDirectoryWildcard_ExcludesQueryRoot() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", "s*/\n");
+        environment.CreateFile("sub/a.txt", "excluded");
+
+        QuerySubdirectory(environment, "sub").Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A root <c>.gitignore</c> applies to a subdirectory query, as in Git.
+    /// </summary>
+    [TestMethod]
+    public void AncestorGitIgnore_AppliesBelowSubdirectoryQuery() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", string.Empty);
+        environment.CreateFile(".gitignore", "*.log\n");
+        environment.CreateFiles("sub/drop.log", "sub/keep.txt");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("keep.txt");
+    }
+
+    /// <summary>
+    /// An anchored root <c>.gitignore</c> rule rebases onto the subdirectory query.
+    /// </summary>
+    [TestMethod]
+    public void AncestorGitIgnore_AnchoredRule_RebasesBelowRoot() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", string.Empty);
+        environment.CreateFile(".gitignore", "/sub/*.tmp\n");
+        environment.CreateFiles("sub/drop.tmp", "sub/deep/x.tmp", "sub/keep.txt");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("deep/x.tmp", "keep.txt");
+    }
+
+    /// <summary>
+    /// Negations in an ancestor <c>.gitignore</c> keep last-match-wins below the root.
+    /// </summary>
+    [TestMethod]
+    public void AncestorGitIgnore_Negation_PreservesLastMatchWins() {
+        using var environment = new TestEnvironment();
+        environment.CreateFile(".git/info/exclude", string.Empty);
+        environment.CreateFile(".gitignore", "*.log\n!important.log\n");
+        environment.CreateFiles("sub/drop.log", "sub/important.log");
+
+        QuerySubdirectory(environment, "sub").Should().Equal("important.log");
     }
 
     /// <summary>

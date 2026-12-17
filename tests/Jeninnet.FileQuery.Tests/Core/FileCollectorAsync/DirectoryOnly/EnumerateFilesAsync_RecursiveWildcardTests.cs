@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core.FileCollectorAsync.DirectoryOnly;
@@ -45,7 +44,7 @@ public class EnumerateFilesAsync_RecursiveWildcardTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>
@@ -76,7 +75,7 @@ public class EnumerateFilesAsync_RecursiveWildcardTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 2);
+        results.Should().HaveCount(2);
     }
 
     /// <summary>

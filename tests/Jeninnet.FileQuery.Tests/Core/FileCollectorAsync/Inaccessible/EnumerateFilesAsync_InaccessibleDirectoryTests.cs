@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core.FileCollectorAsync.Inaccessible;
@@ -42,7 +41,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
             )
         );
 
-        await TestAssertEx.ThrowsAsync<Exception>(async () => {
+        await ((Func<Task>)(async () => {
             try {
                 await foreach(var _ in fileQueryEngine.ExecuteAsync(
                     new(env.Root, options),
@@ -59,7 +58,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                 // Valid exception - rethrow so ThrowsAsync can catch it
                 throw;
             }
-        });
+        })).Should().ThrowAsync<Exception>();
     }
 
     /// <summary>
@@ -88,8 +87,8 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // inaccessible dir is skipped
-        TestAssertEx.ContainsSingle(results);
-        TestAssertEx.EndsWith(results.Single(), "root.txt");
+        results.Should().ContainSingle();
+        results.Single().Should().EndWith("root.txt");
     }
 
     /// <summary>
@@ -125,7 +124,7 @@ public class EnumerateFilesAsync_InaccessibleDirectoryTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // Should get 3 files: ok1, ok2, okSub/inner
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
     }
 
     /// <summary>

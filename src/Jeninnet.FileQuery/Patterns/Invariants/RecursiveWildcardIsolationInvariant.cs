@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Patterns.Invariants;
@@ -32,11 +31,11 @@ namespace Jeninnet.FileQuery.Patterns.Invariants;
 /// intermediate representation, not the source text.
 /// </para>
 /// <para>
-/// Adjacent <c>**</c> segments (<c>**/**</c>) are caught by
-/// <see cref="RecursiveWildcardRedundancyInvariant"/>.
+/// Adjacent <c>**</c> segments (<c>**/**</c>) are rejected here as well: this invariant is
+/// the single owner of both checks (the former redundancy invariant was merged into it,
+/// preserving its messages, positions, and registration order).
 /// Mixed segments (<c>**a</c>, <c>a**</c>) are caught by
 /// <see cref="RecursiveWildcardInSegmentInvariant"/>.
-/// Multiple <c>**</c> within one segment token list are caught here.
 /// </para>
 /// </remarks>
 internal sealed class RecursiveWildcardIsolationInvariant : IPatternInvariant {
@@ -48,23 +47,46 @@ internal sealed class RecursiveWildcardIsolationInvariant : IPatternInvariant {
 
     /// <inheritdoc/>
     public PatternInvariantResult Validate(PatternCompilationContext context) {
-        foreach(var segment in context.Tokens!) {
-            var recursiveCount = segment.Count(static t => t is RecursiveWildcardToken);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(context.Tokens);
 
-            if(recursiveCount > 1) {
-                var first = PatternTextPosition.Find(context.Pattern.Text.AsSpan(), "**");
-                var second = first is { } start
-                    ? PatternTextPosition.FindAfter(context.Pattern.Text.AsSpan(), "**", start + 2)
-                    : null;
+        var previousWasRecursive = false;
 
-                return PatternInvariantResult.Fail(
-                    "A single pattern segment must not contain more than one " +
-                    "recursive wildcard ('**').",
-                    second,
-                    second is { } value ? PatternTextPosition.SegmentAt(context.Pattern.Text.AsSpan(), value) : null);
+        foreach(var segment in context.Tokens) {
+            // Rule 1: more than one ** within the same segment.
+            if(segment.Count(static token => token is RecursiveWildcardToken) > 1) {
+                return CreateFailure(
+                    context,
+                    "Recursive wildcard (**) must not appear more than once in the same segment.");
             }
+
+            var currentIsRecursive = segment.Count == 1 && segment[0] is RecursiveWildcardToken;
+
+            // Rule 2: adjacent ** segments are redundant.
+            if(previousWasRecursive && currentIsRecursive) {
+                return CreateFailure(context, "Redundant recursive wildcard (**/**) detected.");
+            }
+
+            previousWasRecursive = currentIsRecursive;
         }
 
         return PatternInvariantResult.Success;
+    }
+
+    /// <summary>
+    /// Creates a failure anchored at the second <c>**</c> occurrence in the source text.
+    /// </summary>
+    /// <param name="context">The compilation context.</param>
+    /// <param name="message">The failure message.</param>
+    /// <returns>The failure result.</returns>
+    private static PatternInvariantResult CreateFailure(PatternCompilationContext context, string message) {
+        var span = context.Pattern.Text.AsSpan();
+        var first = PatternTextPosition.Find(span, "**");
+        var second = first is { } start
+            ? PatternTextPosition.FindAfter(span, "**", start + 2)
+            : (int?)null;
+        var segment = second is { } value ? PatternTextPosition.SegmentAt(span, value) : (int?)null;
+
+        return PatternInvariantResult.Fail(message, second, segment);
     }
 }

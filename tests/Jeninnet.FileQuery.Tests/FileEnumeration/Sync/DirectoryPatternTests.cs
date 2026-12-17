@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.FileEnumeration.Sync;
@@ -159,4 +158,6 @@ public class DirectoryPatternTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    // --- Test Methods ---
 }

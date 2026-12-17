@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Patterns.Compilation;
@@ -68,5 +67,54 @@ public class GitIgnorePatternCompilerTests {
     public void Should_HandleCorrectly_When_EmptyPatternCompiled() {
         var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "");
         compiledPatternSets.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies that a negated pattern string is correctly compiled and marked as negated.
+    /// </summary>
+    [TestMethod]
+    public void NegatedPattern_ShouldSetIsNegated() {
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "!bin/");
+
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
+        var compiledPattern = compiledPatternSets[0];
+
+        compiledPattern.IsNegated.Should().BeTrue();
+        compiledPattern.DirectoryOnly.Should().BeTrue();
+        /*
+         * 1- [! + end with /] if(negated && directoryOnly) Prduce segments:
+         * [RecursiveWildcard(**)] // PatternToken[] { new RecursiveWildcardToken() }
+         * 2- bin produce segments:
+         * [Literal(bin)] // PatternToken[] { new LiteralToken() }
+         */
+        compiledPattern.Segments.Should().HaveCount(2);
+    }
+
+    /// <summary>
+    /// Verifies that an anchored pattern is correctly compiled into the expected segments.
+    /// </summary>
+    [TestMethod]
+    public void AnchoredPattern_ShouldProduceSegments() {
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "/obj/**/*.tmp");
+
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
+        var compiledPattern = compiledPatternSets[0];
+        compiledPattern.IsNegated.Should().BeFalse();
+        compiledPattern.DirectoryOnly.Should().BeFalse();
+        // Should produce the segments: "obj", "**", "*.tmp"
+        compiledPattern.Segments.Should().HaveCount(3);
+    }
+
+    /// <summary>
+    /// Verifies that a double star pattern is correctly compiled into a <see cref="RecursiveWildcardToken"/>.
+    /// </summary>
+    [TestMethod]
+    public void DoubleStar_ShouldProduceRecursiveToken() {
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.GitIgnore, "**/test");
+
+        compiledPatternSets.Should().HaveCount(1, because: "because we compiled a single pattern string");
+        var compiledPattern = compiledPatternSets[0];
+
+        compiledPattern.Segments[0].Should().ContainSingle(static t => t is RecursiveWildcardToken);
     }
 }

@@ -1,16 +1,20 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 #pragma warning disable RCS1194
 namespace Jeninnet.FileQuery.Patterns.Exceptions;
 
 /// <summary>
-/// Represents a syntax error in a pattern string.
+/// Represents a syntax error in a pattern string. Obsolete and scheduled for removal in the
+/// next major version; <see cref="PatternException"/> is thrown by the compiler instead.
 /// </summary>
+// Obsolete until removal in the next major version (S1133 suppressed for this declaration).
+#pragma warning disable S1133
+[Obsolete("PatternSyntaxException is obsolete and scheduled for removal in the next major version; use PatternException.")]
+#pragma warning restore S1133
 public sealed class PatternSyntaxException : PatternException {
     /// <summary>The original pattern text that caused the error.</summary>
     public string Pattern { get; }

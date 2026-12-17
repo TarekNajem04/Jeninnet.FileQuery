@@ -32,6 +32,8 @@ Recommended required status checks:
 - `VS Code Extension Tests`
 - `FileQuery Action`
 - `Native AOT Smoke (linux-x64)`
+- `Native AOT Smoke (win-x64)`
+- `Native AOT Smoke (osx-arm64)`
 - `Analyzer Package`
 - `Build Package`
 - `Long-Running Stability`

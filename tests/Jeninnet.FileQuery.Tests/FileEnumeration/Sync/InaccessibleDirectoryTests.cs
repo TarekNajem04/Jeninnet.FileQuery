@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.FileEnumeration.Sync;
@@ -95,4 +94,52 @@ public class InaccessibleDirectoryTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>
+    /// Simulates an inaccessible directory and confirms behavior when
+    /// IgnoreInaccessible = false (exception must be thrown).
+    /// </summary>
+    [TestMethod]
+    public void ShouldThrow_WhenDirectoryInaccessible_AndIgnoreInaccessibleFalse() {
+        using var env = new TestEnvironment();
+
+        env.CreateFile("root.txt");
+        var locked = env.CreateInaccessibleDirectory("locked");
+
+        // An elevated process bypasses directory ACLs; there the scenario cannot be
+        // simulated, so only the non-elevated path asserts the throw.
+        try {
+            _ = Directory.GetFileSystemEntries(locked);
+            return;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {
+            // Expected: the directory really is inaccessible in this process.
+        }
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "**",
+                    "!**/*.txt"
+                    ]
+                ),
+                RecurseSubdirectories: true,
+                IgnoreInaccessible: false
+            )
+        );
+
+        Exception? caught = null;
+
+        try {
+            _ = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+        }
+        catch(Exception ex) {
+            caught = ex;
+        }
+
+        caught.Should().NotBeNull(because: "an inaccessible directory must surface an exception when IgnoreInaccessible is false");
+        (caught is IOException or UnauthorizedAccessException).Should().BeTrue(because: $"expected an IO/access failure, got {caught!.GetType().Name}");
+    }
 }

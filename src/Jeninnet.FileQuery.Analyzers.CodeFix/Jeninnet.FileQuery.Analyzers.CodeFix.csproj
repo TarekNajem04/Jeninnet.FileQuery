@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <!-- NetStandard reach is required for this package to load in the Roslyn host; do not follow RuntimeTargetFrameworks. -->
+        <TargetFrameworks>netstandard2.0</TargetFrameworks>
         <OutputPath>..\..\artifacts\</OutputPath>
-        <Version>2.0.0</Version>
         <RootNamespace>Jeninnet.FileQuery.Analyzers</RootNamespace>
         <IsPackable>false</IsPackable>
         <Description>
@@ -12,7 +12,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+        <!-- Pinned to the global.json SDK compiler (5.12); see Jeninnet.FileQuery.Analyzers. -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.12.0" PrivateAssets="all" />
     </ItemGroup>
 
 </Project>

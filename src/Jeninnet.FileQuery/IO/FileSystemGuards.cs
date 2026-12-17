@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.IO;
@@ -60,4 +59,22 @@ internal static class FileSystemGuards {
     ) =>
         errorRecovery.Action is FileQueryErrorAction.Skip ||
         (errorRecovery.Action is FileQueryErrorAction.Retry && attempt >= attempts - 1 && ignoreInaccessible);
+
+    /// <summary>
+    /// Computes the inclusive attempt count for guarded enumeration.
+    /// </summary>
+    /// <param name="errorRecovery">The configured error-recovery policy.</param>
+    /// <returns>The number of attempts (1 unless retrying).</returns>
+    internal static int GetMaxAttempts(FileQueryErrorRecoveryOptions errorRecovery) {
+        if(errorRecovery.Action is not FileQueryErrorAction.Retry) {
+            return 1;
+        }
+
+        // MaxRetryAttempts is user-supplied and may be int.MaxValue. Clamp the
+        // inclusive attempt count instead of overflowing to a negative value,
+        // which would silently enumerate nothing.
+        return errorRecovery.MaxRetryAttempts == int.MaxValue
+            ? int.MaxValue
+            : errorRecovery.MaxRetryAttempts + 1;
+    }
 }

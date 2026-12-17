@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Engine;
@@ -269,6 +268,90 @@ public sealed class FileQueryObservabilityTests {
         }
 
         public FileAttributes GetAttributes(string path) => path == LockedDirectory ? FileAttributes.Directory : FileAttributes.Normal;
+
+        public bool DirectoryExists(string path) => path == Root;
+
+        public bool FileExists(string path) => false;
+
+        public string[] ReadAllLines(string path) => [];
+
+        public string ResolveRealPath(string path) => path;
+
+        public char DirectorySeparator => System.IO.Path.DirectorySeparatorChar;
+        public string GetFullPath(string path) => path;
+
+        public string GetFullPath(string path, string basePath) => System.IO.Path.Combine(basePath, path);
+    }
+
+    /// <summary>
+    /// Verifies that cancellation is propagated through filesystem enumeration in asynchronous execution.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_ShouldPropagateCancellationThroughFilesystemEnumerationAsync_Legacy() {
+        var fileSystem = new CancellationObservingFileSystem_Legacy();
+        var engine = new Jeninnet.FileQuery.Engine.FileQueryEngine(
+            new TraversalExecutor(),
+            new TraversalPlanBuilder(fileSystem)
+        );
+        var query = new FileQuery(
+            fileSystem.Root,
+            new FileQueryOptions(new FileQueryOptionsConfig(PatternInput: new(Patterns: ["!**"])))
+        );
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        async Task ActAsync() {
+            await foreach(var _ in engine.ExecuteAsync(query, cts.Token)) {
+                // No-op
+            }
+        }
+
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    /// <summary>
+    /// Verifies that directory failures are propagated when using <see cref="FileQueryErrorAction.Abort"/>.
+    /// </summary>
+    [TestMethod]
+    public void Execute_WithAbortRecovery_ShouldPropagateFailingDirectory() {
+        var fileSystem = new RecoverableFailureFileSystem(failLockedDirectoryAttempts: 1);
+        var engine = CreateEngine_Legacy(fileSystem);
+        var query = CreateRecoveryQuery(fileSystem, FileQueryErrorRecoveryOptions.Abort);
+
+        FluentActions.Invoking(() => {
+            var _ = engine.Execute(query, TestContext.CancellationToken).ToList();
+        }).Should().ThrowExactly<IOException>();
+    }
+
+    private static Jeninnet.FileQuery.Engine.FileQueryEngine CreateEngine_Legacy(IFileSystem fileSystem) => new(
+            new TraversalExecutor(),
+            new TraversalPlanBuilder(fileSystem)
+        );
+
+    private sealed class CancellationObservingFileSystem_Legacy : IFileSystem {
+        public string Root { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "filequery-cancel");
+
+        public IEnumerable<FileSystemEntry> Enumerate(
+            string directory,
+            bool ignoreInaccessible,
+            FileQueryErrorRecoveryOptions errorRecovery
+        ) {
+            yield return new FileSystemEntry(System.IO.Path.Combine(Root, "a.txt"), FileAttributes.Normal);
+        }
+
+        public async IAsyncEnumerable<FileSystemEntry> EnumerateAsync(
+            string directory,
+            bool ignoreInaccessible,
+            FileQueryErrorRecoveryOptions errorRecovery,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default
+        ) {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Yield();
+            yield return new FileSystemEntry(System.IO.Path.Combine(Root, "a.txt"), FileAttributes.Normal);
+        }
+
+        public FileAttributes GetAttributes(string path) => FileAttributes.Normal;
 
         public bool DirectoryExists(string path) => path == Root;
 

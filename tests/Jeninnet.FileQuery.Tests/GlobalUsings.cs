@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 global using System.Collections.Concurrent;
@@ -22,6 +21,7 @@ global using Jeninnet.FileQuery.Composition;
 global using Jeninnet.FileQuery.DependencyInjection.Extensions;
 global using Jeninnet.FileQuery.Engine;
 global using Jeninnet.FileQuery.Enums;
+global using Jeninnet.FileQuery.Export;
 global using Jeninnet.FileQuery.Extensions;
 global using Jeninnet.FileQuery.Internal;
 global using Jeninnet.FileQuery.IO;

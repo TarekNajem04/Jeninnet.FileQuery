@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.CommandLine;
@@ -28,6 +27,11 @@ internal static class CliApplication {
     /// The exit code returned when the command line is invalid.
     /// </summary>
     public const int EXIT_USAGE = 2;
+
+    /// <summary>
+    /// The exit code returned when the diagnosis finds a problem.
+    /// </summary>
+    public const int EXIT_DIAGNOSIS = 3;
 
     private const string DESCRIPTION =
         """
@@ -109,7 +113,7 @@ internal static class CliApplication {
     /// <param name="parseResult">The parsed command line.</param>
     /// <param name="patternsArgument">The positional patterns argument.</param>
     /// <returns>The offending token, or <see langword="null"/> when every pattern is valid.</returns>
-    private static string? FindUnknownOption(ParseResult parseResult, Argument<string[]> patternsArgument) {
+    internal static string? FindUnknownOption(ParseResult parseResult, Argument<string[]> patternsArgument) {
         if(parseResult.GetResult(patternsArgument) is not ArgumentResult argumentResult) {
             return null;
         }
@@ -166,6 +170,7 @@ internal static class CliApplication {
 
         rootCommand.Add(options.PositionalPatterns);
         rootCommand.SetAction(parseResult => QueryCommand.Execute(parseResult, options));
+        rootCommand.Add(DoctorCommand.Create(new ToolOptions()));
 
         return rootCommand;
     }

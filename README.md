@@ -14,7 +14,7 @@
 [![NuGet downloads](https://img.shields.io/nuget/dt/Jeninnet.FileQuery)](https://www.nuget.org/packages/Jeninnet.FileQuery/)
 [![Documentation](https://img.shields.io/badge/docs-online-1f6feb)](https://tareknajem04.github.io/Jeninnet.FileQuery/)
 
-![architecture: invariants ok](badges/architecture.svg) ![target framework: net10.0](badges/frameworks.svg) ![API-documented projects: 5](badges/packages.svg) ![line coverage: 89.5%](badges/coverage.svg)
+![architecture: invariants ok](badges/architecture.svg) ![target frameworks: net10.0;net11.0](badges/frameworks.svg) ![API-documented projects: 5](badges/packages.svg) ![line coverage: 89.5%](badges/coverage.svg)
 
 **A high-performance, deterministic file discovery and filtering engine for .NET.**
 
@@ -75,7 +75,8 @@ foreach (var file in files)
 
 ### Global Tool
 
-The same engine is available as a terminal tool:
+The same engine is available as a terminal tool — handy for trying patterns before
+committing to them in code:
 
 ```bash
 dotnet tool install --global Jeninnet.FileQuery.Tool
@@ -83,6 +84,14 @@ dotnet tool install --global Jeninnet.FileQuery.Tool
 dotnet-filequery "**;!*.cs"           # every C# file
 dotnet-filequery --count --root src  # count files under src
 ```
+
+Beyond plain searching it helps you get queries right:
+
+*   **Diagnose empty results** with `dotnet-filequery doctor` (what is ignored, which
+    pattern is malformed and where, and the most likely cause with a next step).
+*   **Repository-aware runs** with `--repo`, **one-flag safe traversal** with `--safe`,
+    and **curated junk exclusion** with `--standard-excludes`.
+*   **Reusable JSON profiles** via `--config` for queries worth saving and sharing.
 
 See the [Global Tool guide](./docs/guides/global-tool.md) for the full option set and pipeline examples.
 
@@ -296,7 +305,7 @@ By using the [`IFileSystem`](./src/Jeninnet.FileQuery/IO/IFileSystem.cs) interfa
 
 ## 📋 Project Status
 
-**Current release: v2.0.0** — This major release adds entry metadata and filters, directory results, `.gitignore` ingestion, the `IFileProvider` adapter, multiple roots, synchronous cancellation/progress, brace expansion, the global tool, the VS Code extension, the Tooling/Build/Analyzers packages, and OpenTelemetry instrumentation. The `IFileQueryEngine` contract, regex-timeout exception, and character-class case folding are breaking changes; see the [Migration Guide](./Migration.md#upgrading-to-v200).
+**Current release: v2.1.0 (in preparation)** — This release adds the .NET 11 targets, watch mode, repository-aware queries (`FromRepository`/`--repo`), the `doctor` diagnostics command, `WithSafeDefaults`/`--safe` and standard-excludes presets, result materialization (`CopyTo`/`CopyToAsync` with optional timestamp preservation), reusable `--config` query profiles, traversal safety budgets, and aggregated pattern validation. It is a minor release: no public API was removed (four types are newly `[Obsolete]` for the next major); see the [Migration Guide](./Migration.md#upgrading-to-v210). The previous major, v2.0.0, added entry metadata and filters, directory results, `.gitignore` ingestion, the `IFileProvider` adapter, multiple roots, synchronous cancellation/progress, brace expansion, the global tool, the VS Code extension, the Tooling/Build/Analyzers packages, and OpenTelemetry instrumentation; its breaking changes are documented in the [Migration Guide](./Migration.md#upgrading-to-v200).
 
 The v1.5.0 performance cycle was validated against a reproducible **1,000,000-file / 4,096-directory** dataset and included:
 
@@ -327,7 +336,7 @@ The project adheres to the **Jeninnet.FileQuery Constitution**:
 
 ## 🏛️ Compatibility & Tech Stack
 
-*   **TFM**: Runtime/tool packages target `.NET 10`; the Roslyn analyzer targets `netstandard2.0` for host compatibility.
+*   **TFM**: Runtime/tool packages target `.NET 10` and `.NET 11`; the Roslyn analyzer targets `netstandard2.0` and the MSBuild task targets `net10.0` for host compatibility.
 *   **Language**: `C# 14`
 *   **Test Suite**: MSTest + `Jeninnet.Assertions` + Moq + Coverlet
 *   **Enforcement**: Central Package Management (CPM), strict `.editorconfig` rules, and architecture tests enforcing zero allocations.

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.CommandLine;
@@ -88,6 +87,39 @@ public sealed class PatternBuilderTests {
 
         result[PatternKind.Regex].Should().HaveCount(1);
         result[PatternKind.Regex][0].Should().Be(@"r:d\.txt$");
+    }
+
+    /// <summary>
+    /// Verifies that whitespace-only input in every bucket still yields the fallback pattern.
+    /// </summary>
+    [TestMethod]
+    public void Build_ShouldReturnDefaultPattern_WhenAllInputsAreWhitespaceOnly() {
+        var result = PatternBuilder.Build(patterns: "   ", gitignore: " ", glob: string.Empty, regex: "  ");
+
+        result.Should().HaveCount(1);
+        result[PatternKind.GitIgnore][0].Should().Be("!**");
+    }
+
+    /// <summary>
+    /// Verifies that separator-only input yields the fallback pattern instead of empty buckets.
+    /// </summary>
+    [TestMethod]
+    public void Build_ShouldReturnDefaultPattern_WhenOnlySeparatorsSupplied() {
+        var result = PatternBuilder.Build(patterns: ";;", gitignore: "; ;", regex: ";;");
+
+        result.Should().HaveCount(1);
+        result[PatternKind.GitIgnore][0].Should().Be("!**");
+    }
+
+    /// <summary>
+    /// Verifies that empty segments between valid patterns are dropped, not kept.
+    /// </summary>
+    [TestMethod]
+    public void Build_ShouldIgnoreEmptySegments_WhenMixedWithValidPatterns() {
+        var result = PatternBuilder.Build("*.cs;;*.txt;");
+
+        result[PatternKind.GitIgnore].Should().HaveCount(2);
+        result[PatternKind.GitIgnore].Should().NotContain("!**");
     }
 
     /// <summary>

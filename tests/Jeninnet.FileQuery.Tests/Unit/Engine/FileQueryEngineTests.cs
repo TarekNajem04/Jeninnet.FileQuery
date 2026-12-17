@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Engine;
@@ -189,5 +188,46 @@ public class FileQueryEngineTests {
         token.Value.IsNegated.Should().BeTrue();
         token.Value.Elements.Should().ContainSubset([new CharLiteral('a'), new CharLiteral('b')]);
         token.Value.Elements.Should().ContainSubset([new CharRange('x', 'z')]);
+    }
+
+    /// <summary>
+    /// Provides tests for the <see cref="DefaultEngineBuilder"/> functionality.
+    /// </summary>
+    [TestClass]
+    public sealed class EngineConstructionTests_Legacy {
+        /// <summary>
+        /// Verifies that the engine throws an <see cref="ArgumentNullException"/> when the query is null.
+        /// </summary>
+        [TestMethod]
+        public void Engine_Rejects_Null_Query() {
+            var engine = DefaultEngineBuilder.Create();
+
+            FluentActions.Invoking(() => engine.Execute(null!, TestContext.CancellationToken)).Should().ThrowExactly<ArgumentNullException>();
+        }
+
+        /// <summary>
+        /// Gets or sets the test context, which provides information about the current test run.
+        /// Used here primarily for accessing the <see cref="CancellationToken"/>.
+        /// </summary>
+        public TestContext TestContext { get; set; } = null!;
+    }
+
+    /// <summary>
+    /// Verifies that Normalize converts backslashes to forward slashes.
+    /// </summary>
+    [TestMethod]
+    public void Normalize_ShouldConvertBackslashesToForward() {
+        var input = System.IO.Path.Combine("C:", "Users", "Test", "Folder", "File.txt");
+        var normalized = PathUtilities.Normalize(input);
+        normalized.Replace('\\', '/').Should().Be("C:/Users/Test/Folder/File.txt");
+    }
+
+    /// <summary>
+    /// Verifies that Normalize throws an exception on null or empty input.
+    /// </summary>
+    [TestMethod]
+    public void Normalize_ShouldThrowOnNullOrEmpty() {
+        FluentActions.Invoking(static () => PathUtilities.Normalize(null)).Should().ThrowExactly<ArgumentNullException>();
+        FluentActions.Invoking(static () => PathUtilities.Normalize("")).Should().ThrowExactly<ArgumentException>();
     }
 }

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.FileEnumeration.Sync;
@@ -105,4 +104,35 @@ public class AnchoredPatternTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>
+    /// Anchored directory inclusion rule "!/sub/" should override a global exclusion ("**")
+    /// for the root directory 'sub', but not for nested directories like 'x/sub'.
+    /// </summary>
+    [TestMethod]
+    public void AnchoredDirectoryPattern_ShouldMatchRootDirOnly() {
+        using var env = new TestEnvironment();
+
+        env.CreateFile("sub/a.txt");
+        env.CreateFile("x/sub/b.txt");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "**",
+                        "!/sub/"
+                    ]
+                )
+            )
+        );
+
+        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+
+        // The result should contain ONLY sub/a.txt (included by !/sub/ override).
+        // The nested file x/sub/b.txt is pruned because directory x is not re-included.
+        var onlyResult = result.Should().ContainSingle().Which;
+        onlyResult.Should().EndWith(Path.Combine("sub", "a.txt"), because: "Only the file inside the root-level 'sub' directory should be included.");
+    }
 }

@@ -1,16 +1,17 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Jeninnet.FileQuery.Export;
 using Jeninnet.FileQuery.Tool.Git;
 using Jeninnet.FileQuery.Traversal;
+using Jeninnet.FileQuery.Watching;
 
 namespace Jeninnet.FileQuery.Tool;
 
@@ -18,6 +19,8 @@ namespace Jeninnet.FileQuery.Tool;
 /// Executes a validated <see cref="QueryRequest"/> and writes its matches.
 /// </summary>
 internal static class QueryRunner {
+    private static readonly Lock WatchOutputLock = new();
+
     /// <summary>
     /// Runs the query and writes matching paths (or the match count) to <paramref name="output"/>.
     /// </summary>
@@ -27,6 +30,14 @@ internal static class QueryRunner {
     public static int Run(QueryRequest request, TextWriter output) {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(output);
+
+        if(request.Watch) {
+            return RunWatchWithConsoleCancel(request, output);
+        }
+
+        if(request.CopyTo is not null) {
+            return RunCopy(request, output);
+        }
 
         var query = CreateQuery(
             request,
@@ -79,6 +90,137 @@ internal static class QueryRunner {
     }
 
     /// <summary>
+    /// Runs watch mode, translating Ctrl+C into cooperative cancellation.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="output">The writer that receives change notifications.</param>
+    /// <returns>The process exit code.</returns>
+    private static int RunWatchWithConsoleCancel(QueryRequest request, TextWriter output) {
+        using var cancellation = new CancellationTokenSource();
+        void handler(object? _, ConsoleCancelEventArgs args) {
+            args.Cancel = true;
+            cancellation.Cancel();
+        }
+
+        Console.CancelKeyPress += handler;
+
+        try {
+            return RunWatch(request, output, cancellation.Token);
+        }
+        finally {
+            Console.CancelKeyPress -= handler;
+        }
+    }
+
+    /// <summary>
+    /// Watches the query root and reports matched changes until cancellation.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="output">The writer that receives change notifications.</param>
+    /// <param name="cancellationToken">The cancellation token that stops watching.</param>
+    /// <returns>The process exit code (<see cref="CliApplication.EXIT_SUCCESS"/> on clean cancellation).</returns>
+    internal static int RunWatch(QueryRequest request, TextWriter output, CancellationToken cancellationToken) {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(output);
+
+        var query = CreateQuery(request, ResolveIncludedPaths(request), diagnostics: null);
+        using var watcher = new FileQueryWatcher(query, request.WatchDebounce);
+        watcher.Changed += (_, change) => WriteWatchChanges(request, output, change);
+        watcher.Error += (_, error) => WriteWatchError(output, error);
+
+        watcher.Start();
+        lock(WatchOutputLock) {
+            output.WriteLine($"watching: {request.Root}");
+            output.Flush();
+        }
+
+        // Wait without sync-over-async: a handle tripped by the cancellation callback.
+        using var completed = new ManualResetEventSlim(false);
+
+        try {
+            completed.Wait(cancellationToken);
+        }
+        catch(OperationCanceledException) {
+            // Cancellation (Ctrl+C or the caller's token) ends watching cleanly below.
+        }
+
+        watcher.Stop();
+        return CliApplication.EXIT_SUCCESS;
+    }
+
+    /// <summary>
+    /// Writes one line per changed path from a watch notification.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="output">The writer that receives change notifications.</param>
+    /// <param name="change">The change notification.</param>
+    private static void WriteWatchChanges(QueryRequest request, TextWriter output, WatchChangedEventArgs change) {
+        lock(WatchOutputLock) {
+            foreach(var path in change.Added) {
+                output.WriteLine($"added: {FormatWatchPath(request, path)}");
+            }
+
+            foreach(var path in change.Removed) {
+                output.WriteLine($"removed: {FormatWatchPath(request, path)}");
+            }
+
+            foreach(var path in change.Modified) {
+                output.WriteLine($"modified: {FormatWatchPath(request, path)}");
+            }
+
+            output.Flush();
+        }
+    }
+
+    /// <summary>
+    /// Writes a watcher error (for example a deleted root) without stopping the watch.
+    /// </summary>
+    /// <param name="output">The writer that receives change notifications.</param>
+    /// <param name="error">The error notification.</param>
+    private static void WriteWatchError(TextWriter output, WatcherErrorEventArgs error) {
+        lock(WatchOutputLock) {
+            output.WriteLine($"error: {error.Error.Message}");
+            output.Flush();
+        }
+    }
+
+    private static string FormatWatchPath(QueryRequest request, string path) =>
+        request.RelativePaths ? Path.GetRelativePath(request.Root, path) : path;
+
+    /// <summary>
+    /// Exports the query matches to the destination directory and prints a one-line summary.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="output">The writer that receives the summary.</param>
+    /// <returns>The process exit code.</returns>
+    private static int RunCopy(QueryRequest request, TextWriter output) {
+        var query = CreateQuery(request, ResolveIncludedPaths(request), diagnostics: null);
+        var engine = FileQueryRuntime.Create();
+        var options = new FileQueryCopyOptions(Policy: request.CopyPolicy, PreserveTimestamps: request.PreserveTimestamps);
+
+        var result = FileQueryExport.CopyTo(
+            engine.Execute(query),
+            sourceRoot: request.Root,
+            destination: request.CopyTo!,
+            options: options);
+
+        output.WriteLine($"copied: {result.FilesCopied} files, {result.BytesCopied} bytes to {request.CopyTo}");
+        output.Flush();
+        return CliApplication.EXIT_SUCCESS;
+    }
+
+    /// <summary>
+    /// Creates the immutable engine query from the validated request, without diagnostics.
+    /// </summary>
+    /// <param name="request">The validated query request.</param>
+    /// <param name="includedPaths">The optional allow-list of root-relative paths.</param>
+    /// <returns>The query descriptor passed to the engine.</returns>
+    internal static FileQuery CreateQuery(
+        QueryRequest request,
+        IReadOnlyCollection<string>? includedPaths
+    ) => CreateQuery(request, includedPaths, diagnostics: null);
+
+    /// <summary>
     /// Creates the immutable engine query from the validated request.
     /// </summary>
     /// <param name="request">The validated query request.</param>
@@ -104,7 +246,8 @@ internal static class QueryRunner {
             Traversal: new TraversalOptions(SymlinkPolicy: request.SymlinkPolicy),
             AuditMatches: diagnostics is not null,
             Diagnostics: diagnostics,
-            GitIgnoreFiles: request.GitIgnoreFiles) {
+            GitIgnoreFiles: request.GitIgnoreFiles,
+            Limits: request.Limits) {
             IncludedPaths = includedPaths
         });
 
@@ -265,7 +408,7 @@ internal static class QueryRunner {
     /// </summary>
     /// <param name="request">The validated query request.</param>
     /// <returns>The allowed root-relative paths, or <see langword="null"/> when the query is not diff-aware.</returns>
-    private static IReadOnlyCollection<string>? ResolveIncludedPaths(QueryRequest request) {
+    internal static IReadOnlyCollection<string>? ResolveIncludedPaths(QueryRequest request) {
         if(request.ChangedSince is null && request.ChangedSinceDate is null) {
             return null;
         }

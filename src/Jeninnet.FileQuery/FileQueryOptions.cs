@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery;
@@ -27,6 +26,7 @@ namespace Jeninnet.FileQuery;
 /// <param name="AttributesToSkip">Attribute flags that exclude an entry (and prune a matching directory).</param>
 /// <param name="GitIgnoreFiles">The optional Git ignore-file loading settings.</param>
 /// <param name="IncludeDirectories">Whether included directories are yielded alongside files.</param>
+/// <param name="Limits">The optional traversal safety budgets, or <see langword="null"/> for none.</param>
 public record FileQueryOptionsConfig(
     PatternInput PatternInput,
     bool RecurseSubdirectories = true,
@@ -44,7 +44,8 @@ public record FileQueryOptionsConfig(
     DateTimeOffset? ModifiedBefore = null,
     FileAttributes AttributesToSkip = FileAttributes.None,
     GitIgnoreOptions? GitIgnoreFiles = null,
-    bool IncludeDirectories = false
+    bool IncludeDirectories = false,
+    FileQueryLimits? Limits = null
 ) {
     /// <summary>
     /// Gets the optional set of root-relative file paths that limits the query to an explicit
@@ -122,6 +123,7 @@ public sealed record FileQueryOptions {
         AttributesToSkip = config.AttributesToSkip;
         GitIgnoreFiles = config.GitIgnoreFiles;
         IncludeDirectories = config.IncludeDirectories;
+        Limits = config.Limits;
     }
 
     /// <summary>
@@ -238,6 +240,15 @@ public sealed record FileQueryOptions {
     public bool IncludeDirectories { get; }
 
     /// <summary>
+    /// Gets the optional traversal safety budgets, or <see langword="null"/> when unbounded.
+    /// </summary>
+    /// <remarks>
+    /// Exceeding a budget throws <see cref="FileQueryLimitExceededException"/> instead of
+    /// silently truncating the result stream.
+    /// </remarks>
+    public FileQueryLimits? Limits { get; }
+
+    /// <summary>
     /// Validates this options instance for internal consistency.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -270,6 +281,32 @@ public sealed record FileQueryOptions {
         ErrorRecovery.Validate();
         ValidateSizeRange(MinSize, MaxSize);
         ValidateModifiedRange(ModifiedAfter, ModifiedBefore);
+        ValidateLimits(Limits);
+    }
+
+    /// <summary>
+    /// Validates the optional safety budgets.
+    /// </summary>
+    /// <param name="limits">The budgets to validate, or <see langword="null"/> for none.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when any configured budget is negative.
+    /// </exception>
+    private static void ValidateLimits(FileQueryLimits? limits) {
+        if(limits is null) {
+            return;
+        }
+
+        if(limits.MaxEntries is < 0) {
+            throw new ArgumentOutOfRangeException(nameof(limits), limits.MaxEntries, "The maximum entry count cannot be negative.");
+        }
+
+        if(limits.MaxTotalBytes is < 0) {
+            throw new ArgumentOutOfRangeException(nameof(limits), limits.MaxTotalBytes, "The maximum total size cannot be negative.");
+        }
+
+        if(limits.MaxDuration is { } duration && duration < TimeSpan.Zero) {
+            throw new ArgumentOutOfRangeException(nameof(limits), duration, "The maximum duration cannot be negative.");
+        }
     }
 
     /// <summary>

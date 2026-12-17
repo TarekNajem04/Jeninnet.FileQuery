@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Patterns;
@@ -59,6 +58,9 @@ public class PatternResultCoverageTests {
     /// <summary>
     /// Verifies that the message and pattern are preserved when throwing a PatternSyntaxException.
     /// </summary>
+    // Justification: the type is obsolete-but-shipped until the next major removal;
+    // this test pins its behavior until then (CS0618 suppressed locally).
+#pragma warning disable CS0618
     [TestMethod]
     public void Should_PreserveMessage_When_PatternSyntaxExceptionThrown() {
         const string msg = "syntax error";
@@ -66,4 +68,5 @@ public class PatternResultCoverageTests {
         ex.Message.Should().Be(msg);
         ex.Pattern.Should().Be("*.txt");
     }
+#pragma warning restore CS0618
 }

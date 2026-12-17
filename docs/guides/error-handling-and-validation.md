@@ -7,16 +7,19 @@ pattern problems to users.
 
 ## Pattern validation
 
-Malformed patterns fail during compilation, before traversal starts. `PatternException` carries the
-validator's reason and, when known, the offending character position and slash-separated segment:
+Malformed patterns fail during compilation — which happens when the query is executed
+(plan building), not inside `Build()`. `PatternException` carries the validator's reason and,
+when known, the offending character position and slash-separated segment:
 
 ```csharp
+var query = FileQuery.From(root)
+    .UsingGlob()
+    .Where(PatternKind.Glob, ["src/[abc"])
+    .Build();
+
 try
 {
-    var query = FileQuery.From(root)
-        .UsingGlob()
-        .Where(PatternKind.Glob, ["src/[abc"])
-        .Build();
+    var files = query.Execute().ToList();
 }
 catch(PatternException ex)
 {
@@ -100,10 +103,14 @@ token.
 
 | Situation | Exception |
 |---|---|
-| Null/empty root, too-long path, invalid path characters | `ArgumentException` / `InvalidOperationException` |
+| Null root (entry points) | `ArgumentNullException` |
+| Empty root | `ArgumentException` |
+| Whitespace-only root reaching `Build()`, or null options inside the validator | `InvalidOperationException` (current contract; normalization to argument exceptions is planned for the next major version) |
+| Invalid path characters, over-long path, malformed UNC path | `ArgumentException` |
 | Root does not exist | `DirectoryNotFoundException` at `Build()` |
 | Typed pattern conflicts with the selected matching mode | `InvalidOperationException` |
 | Invalid size/date range | `ArgumentOutOfRangeException` or `ArgumentException` |
+| Safety budget exceeded (`WithLimits`) | `FileQueryLimitExceededException` with `Kind` = `Entries`/`Bytes`/`Duration` |
 | Pattern cannot be classified or compiled | `PatternException` |
 
 ## Provider-specific failures
@@ -114,8 +121,19 @@ An `IFileProvider` may throw during directory enumeration. The adapter applies t
 ## Symlinks
 
 `SymlinkPolicy.Follow` performs no cycle detection. A symlink cycle can make traversal run
-indefinitely; use `FollowWithCycleDetection` for trees that may contain cycles. See
+indefinitely; use `FollowWithCycleDetection` for trees that may contain cycles, or the
+one-call `FileQueryBuilder.WithSafeDefaults()` preset (CLI: `--safe`). See
 [Traversal model](../runtime/traversal-model.md).
+
+---
+
+## Diagnosing empty results
+
+When a query returns nothing and no exception explains why, run the same query through
+`dotnet-filequery doctor`: it validates every pattern with positions, lists the ignore
+files that apply, shows the resolved policy, and names the most likely cause
+(`zero-matches-patterns`, `zero-matches-ignored`, `root-empty`, ...). See
+[Diagnosing Queries with doctor](doctor.md).
 
 ---
 

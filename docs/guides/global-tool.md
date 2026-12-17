@@ -22,6 +22,23 @@ dotnet-filequery --version
 dotnet-filequery --help
 ```
 
+### Updating a locally packed build during development
+
+A `dotnet tool update` against a local feed compares versions — and local builds usually
+keep the same version number (for example `2.1.0` throughout the whole pre-release).
+When the version did not change, the update is a silent no-op and you keep running the
+old binary. After re-packing, always uninstall first, then install:
+
+```bash
+dotnet pack src/Jeninnet.FileQuery.Tool/Jeninnet.FileQuery.Tool.csproj -c Release
+dotnet tool uninstall -g Jeninnet.FileQuery.Tool
+dotnet tool install -g Jeninnet.FileQuery.Tool --add-source ./artifacts --version 2.1.0
+```
+
+Then confirm the new build is active (`--help` must list the newest flags, e.g. `--config`).
+If a new flag is silently ignored or an old behavior persists, this stale-install trap is
+the first thing to check.
+
 ---
 
 ## Basic usage
@@ -45,6 +62,7 @@ C# files. When no pattern is supplied, every file is returned.
 | `--gitignore` | GitIgnore | Applied in order. |
 | `--glob` | Glob | Applied in order. |
 | `--regex` | Regex | The `r:` prefix is optional. |
+| `--dialect <name>` | Forced | `hybrid` (default), `gitignore`, `glob`, or `regex`; applies to every pattern. Cannot be combined with the typed options. |
 
 Multiple patterns are separated with `;`:
 
@@ -80,10 +98,87 @@ dotnet-filequery --dialect glob "**/*.json"
 | `--no-untracked` | Exclude untracked files from a change-set query. |
 | `--explain` | Write per-file include/exclude reasons instead of matching paths. |
 | `--ignore-files` | Load root/nested `.gitignore`, `.git/info/exclude`, and optional global rules. |
-| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files`. |
+| `--global-ignore <path>` | Additional global ignore file; requires `--ignore-files`, `--repo`, or `--standard-excludes`. |
+| `--standard-excludes` | Exclude the curated junk-directory set; implies ignore-file loading. See [Git Ignore Files](gitignore-files.md). |
+| `--repo` | Root the query at the enclosing Git repository and auto-load its ignore files. See [Repository Queries](repository-queries.md). |
+| `--safe` | Safe preset: follow links with cycle detection, skip inaccessible entries; an explicit `--symlinks` wins. |
+| `--relative` | Emit paths relative to the root instead of absolute paths. |
+| `--null` / `-0` | Separate paths with a NUL character instead of a newline. |
+| `--count` | Write only the number of matching files. |
 | `--json` | Write one JSON object per line with path and metadata; combines with `--explain` and diff-aware queries. |
+| `--config <file>` | Load a reusable JSON query profile; explicit flags win. See [Reusable Query Profiles](query-profiles.md). |
+| `--watch` | Watch the root and print added/removed/modified matches as files change; runs until Ctrl+C. |
+| `--watch-debounce-ms <n>` | Debounce interval in milliseconds for `--watch` (default 250, minimum 1); requires `--watch`. |
+| `--copy-to <dir>` | Export matches to a destination directory instead of printing them. |
+| `--copy-policy <policy>` | `fail-if-exists` (default), `skip`, or `overwrite`; requires `--copy-to`. |
+| `--preserve-timestamps` | Keep source modification times on exported files; requires `--copy-to`. |
+| `--max-entries <n>` | Maximum entries examined before failing (safety budget). |
+| `--max-bytes <n>` | Maximum total size of matched files before failing (safety budget). |
+| `--max-duration-seconds <n>` | Maximum traversal duration in seconds before failing (safety budget). |
 
-`--no-recursive` and `--depth` are mutually exclusive.
+`--no-recursive` and `--depth` are mutually exclusive. Ignore-file loading
+(`--ignore-files`, `--repo`, `--standard-excludes`) cannot be combined with a forced
+non-GitIgnore `--dialect` (`glob`/`regex`); use `hybrid` or `gitignore` instead.
+
+### Repository mode, safe preset, and standard excludes
+
+```bash
+# Search the whole repository from any subdirectory
+dotnet-filequery --repo "**;!*.cs" --count
+
+# Cycle-safe links without assembling the policy by hand
+dotnet-filequery --root . --safe "**"
+
+# Skip VCS metadata, dependencies, and build outputs in one flag
+dotnet-filequery --root . --standard-excludes "**"
+```
+
+`--repo` resolves `--root` to its enclosing repository and loads global excludes (including
+an auto-detected `core.excludesFile`), `.git/info/exclude`, and all `.gitignore` files with
+no further configuration. `--safe` bundles `follow-with-cycle-detection`, inaccessible-entry
+skipping, and skip-on-error; an explicit `--symlinks` value overrides the link policy.
+`--standard-excludes` inserts the curated junk-directory set at the lowest precedence, so
+explicit patterns and ignore files always win. See [Repository Queries](repository-queries.md)
+and [Git Ignore Files](gitignore-files.md).
+
+### Reusable query profiles
+
+```bash
+# Save the recurring query once, run it by name, override per run
+dotnet-filequery --config queries/inventory.json
+dotnet-filequery --config queries/inventory.json --depth 1
+```
+
+Profiles are versionable JSON files holding any query setting; explicitly supplied flags win
+over profile values. See [Reusable Query Profiles](query-profiles.md) for the schema and the
+documented examples (the minimal and kitchen-sink examples are executed by the test suite).
+
+### Watch mode
+
+```bash
+# Print added/removed/modified matches as the tree changes (Ctrl+C to stop)
+dotnet-filequery --root . --watch "**;!*.cs"
+dotnet-filequery --root . --watch --watch-debounce-ms 1000 "**;!*.cs"
+```
+
+Output starts with a `watching: <root>` line, followed by `added:`, `removed:`, and
+`modified:` lines (path absolute, or relative with `--relative`). A watcher error (for
+example a deleted root) prints an `error:` line and watching continues. With a
+change baseline (`--changed-since`), the baseline is resolved once at startup. `--watch`
+cannot be combined with `--count`, `--null`, `--json`, `--explain`, or `--copy-to`.
+
+### Exporting matches
+
+```bash
+# Copy the matched tree to a staging directory
+dotnet-filequery --root . --copy-to C:\staging\drop "**;!*.cs"
+dotnet-filequery --root . --copy-to C:\staging\drop --copy-policy overwrite "**;!*.cs"
+```
+
+Prints a one-line summary (`copied: N files, M bytes to ...`). The overwrite policy mirrors
+the library: `fail-if-exists` (default), `skip`, or `overwrite`. `--copy-to` cannot be
+combined with `--count`, `--null`, `--json`, or `--explain`. See
+[Exporting Results](exporting-results.md) for the full semantics.
 
 ### Git ignore files
 
@@ -156,6 +251,7 @@ to render its include/exclude view.
 | `0` | The query completed, whether or not anything matched. |
 | `1` | Execution failed (missing root, malformed pattern, IO error). |
 | `2` | The command line was invalid. |
+| `3` | The `doctor` subcommand found a problem; the `reason:` line names it. |
 
 Errors are written to standard error, so they never contaminate piped output.
 
@@ -183,19 +279,52 @@ See [Diff-Aware Queries](diff-aware-queries.md) for the full semantics.
 # All Markdown files under the documentation folder
 dotnet-filequery --root docs --glob "**/*.md"
 
-# Every C# file except tests, relative to the repository root
+# Every C# file (tests included), relative to the repository root
 dotnet-filequery --root . --regex "\.cs$" --relative
 
-# Files changed in the last level of the tree
+# Files one level below the root
 dotnet-filequery --depth 1
 
 # Ignore build output and dependency folders
 dotnet-filequery --gitignore "bin/;obj/;node_modules/"
+
+# Diagnose an empty result instead of guessing
+dotnet-filequery doctor --root . "**;!*.md"
+
+# Reuse a saved query profile
+dotnet-filequery --config queries/inventory.json
 ```
+
+---
+
+## The `doctor` subcommand
+
+When a query returns nothing — or excludes a file you expected — run the same query through
+`doctor` for a sectioned diagnosis (root, ignore files, pattern validation with positions,
+resolved policy, and a bounded probe) ending in `verdict:` and `reason:` lines:
+
+```bash
+dotnet-filequery doctor --root . "**;!*.md" --ignore-files
+dotnet-filequery doctor --config queries/inventory.json
+```
+
+Exit code `0` means healthy, `2` means invalid usage, and `3` means the diagnosis found a
+problem (the `reason:` line names it: `missing-root`, `invalid-pattern`,
+`zero-matches-patterns`, `zero-matches-ignored`, `zero-matches-baseline`, `root-empty`,
+`probe-error`, `limit-exceeded`).
+Unknown flags are rejected instead of being silently treated as patterns. `doctor` accepts
+the diagnostic query options directly (`--safe`, `--standard-excludes`, `--depth`,
+`--no-recursive`, `--symlinks`, `--ignore-case`, `--repo`, `--config`, `--max-entries`,
+`--max-bytes`, `--max-duration-seconds`, `--changed-since`, `--changed-since-date`,
+`--no-untracked`, ignore-file options) but rejects the execution modes `--watch` and
+`--copy-to`. See [Diagnosing Queries with doctor](doctor.md).
 
 ---
 
 ## See also
 
 - [Command-Line Integration](cli-usage.md) — embedding the pattern options in your own CLI.
+- [Diagnosing Queries with doctor](doctor.md) — troubleshooting empty or surprising results.
+- [Reusable Query Profiles](query-profiles.md) — saving and sharing queries as JSON.
+- [Repository Queries](repository-queries.md) — rooting queries at the enclosing repository.
 - The `Jeninnet.FileQuery.Tool` package README documents the same options for NuGet consumers.

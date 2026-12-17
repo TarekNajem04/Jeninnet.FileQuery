@@ -397,3 +397,6 @@ samples/AdvancedUsage/EvaluationResults/
 
 # Ignore local configuration files
 [pP]rivate/
+
+# Local devcontainer credentials (never commit)
+.devcontainer/.env

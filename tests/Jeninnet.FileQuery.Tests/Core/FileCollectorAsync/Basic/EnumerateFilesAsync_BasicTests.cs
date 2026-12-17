@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Core.FileCollectorAsync.Basic;
@@ -40,7 +39,7 @@ public class EnumerateFilesAsync_BasicTests {
         var results = await fileQueryEngine.ExecuteAsync(new(env.Root, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.HasCount(results, 3);
+        results.Should().HaveCount(3);
         results.Should().Contain(static x => x.EndsWith("a.txt", StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith("b.txt", StringComparison.Ordinal));
         results.Should().Contain(static x => x.EndsWith(Path.Combine("sub", "d.txt"), StringComparison.Ordinal));
@@ -100,7 +99,7 @@ public class EnumerateFilesAsync_BasicTests {
         var results = await fileQueryEngine.ExecuteAsync(new(dir, options), TestContext.CancellationToken)
                                            .ToListAsync(TestContext.CancellationToken);
 
-        TestAssertEx.IsEmpty(results);
+        results.Should().BeEmpty();
     }
 
     /// <summary>

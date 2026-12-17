@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Patterns.Compilation;
@@ -140,7 +139,7 @@ public class PatternMergingTests {
 
         // Act
         var result = PatternsMerger.Merge(options.PatternInput);
-        // Exception behavior is covered by TestAssertEx.Throws.
+        // Exception behavior is covered by the exception assertions.
         result[PatternKind.Glob].Add("new_item");
 
         // Assert

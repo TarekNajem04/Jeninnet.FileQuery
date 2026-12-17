@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Traversal;
@@ -18,6 +17,7 @@ namespace Jeninnet.FileQuery.Traversal;
 /// <param name="SymlinkPolicy">The symlink policy.</param>
 /// <param name="UseAsync">Whether to use asynchronous traversal.</param>
 /// <param name="ErrorRecovery">The error recovery options.</param>
+/// <param name="Limits">The optional traversal safety budgets.</param>
 internal sealed record TraversalConfiguration(
     bool RecurseSubdirectories,
     bool IncludeDirectories,
@@ -26,7 +26,8 @@ internal sealed record TraversalConfiguration(
     TraversalStrategy Strategy,
     SymlinkPolicy SymlinkPolicy,
     bool UseAsync,
-    FileQueryErrorRecoveryOptions ErrorRecovery
+    FileQueryErrorRecoveryOptions ErrorRecovery,
+    FileQueryLimits? Limits = null
 ) {
     /// <summary>
     /// Represents an unlimited value for numeric limits.

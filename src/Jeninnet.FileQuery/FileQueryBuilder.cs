@@ -1,10 +1,11 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
+using Jeninnet.FileQuery.GitIgnore;
+
 namespace Jeninnet.FileQuery;
 
 /// <summary>
@@ -36,6 +37,7 @@ public sealed class FileQueryBuilder {
     private bool _auditMatches;
     private IProgress<FileQueryDiagnostic>? _diagnostics;
     private FileQueryErrorRecoveryOptions? _errorRecovery;
+    private FileQueryLimits? _limits;
     private List<string>? _includedPaths;
     private long? _minSize;
     private long? _maxSize;
@@ -43,6 +45,7 @@ public sealed class FileQueryBuilder {
     private DateTimeOffset? _modifiedBefore;
     private FileAttributes _attributesToSkip = FileAttributes.None;
     private GitIgnoreOptions? _gitIgnoreFiles;
+    private bool _standardExcludes;
     private bool _includeDirectories;
 
     /// <summary>
@@ -77,6 +80,29 @@ public sealed class FileQueryBuilder {
     /// <param name="rootPath">The absolute path of the root directory.</param>
     /// <returns>A builder instance used to configure the query.</returns>
     public static FileQueryBuilder From(string rootPath) => new(rootPath, FileSystem.Instance);
+
+    /// <summary>
+    /// Creates a new <see cref="FileQueryBuilder"/> rooted at the Git repository that contains
+    /// the specified directory, with ignore-file loading enabled and global-excludes
+    /// auto-detection turned on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The repository root is found by walking up to the enclosing <c>.git</c> directory or
+    /// worktree pointer — the same structural discovery the ignore-file loader uses. The
+    /// query then loads global excludes (including an auto-detected
+    /// <c>core.excludesFile</c>), <c>.git/info/exclude</c>, and root plus nested
+    /// <c>.gitignore</c> files with no further configuration.
+    /// </para>
+    /// </remarks>
+    /// <param name="startDirectory">A directory inside the Git working tree; the query is rooted at the repository root.</param>
+    /// <returns>A builder instance used to configure the query.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="startDirectory"/> is not inside a Git working tree.</exception>
+    public static FileQueryBuilder FromRepository(string startDirectory) {
+        var root = GitRepository.TryFindRoot(startDirectory) ?? throw new InvalidOperationException($"'{startDirectory}' is not inside a Git working tree.");
+        return new FileQueryBuilder(root, FileSystem.Instance)
+            .UseGitIgnoreFiles(new GitIgnoreOptions { AutoDetectGlobalExcludes = true });
+    }
 
     /// <summary>
     /// Adds one or more untyped patterns to the query.
@@ -351,6 +377,33 @@ public sealed class FileQueryBuilder {
     }
 
     /// <summary>
+    /// Configures only the symbolic-link policy, preserving the configured traversal strategy.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Unlike <see cref="WithTraversal(TraversalOptions)"/>, which replaces the whole options
+    /// object, this setter changes just <see cref="SymlinkPolicy"/>. Assignment is
+    /// last-writer-wins per option against <see cref="WithTraversal(TraversalOptions)"/> and
+    /// <see cref="WithSafeDefaults"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="policy">The symbolic-link policy to apply.</param>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="policy"/> is not a defined <see cref="SymlinkPolicy"/> value.</exception>
+    public FileQueryBuilder WithSymlinkPolicy(SymlinkPolicy policy) {
+        if(!Enum.IsDefined(policy)) {
+            throw new ArgumentOutOfRangeException(nameof(policy), policy, "Unknown symbolic-link policy.");
+        }
+
+        var current = _traversal ?? new TraversalOptions();
+        _traversal = new TraversalOptions(
+            Strategy: current.Strategy,
+            SymlinkPolicy: policy,
+            UseAsync: current.UseAsync);
+        return this;
+    }
+
+    /// <summary>
     /// Controls how character casing is handled during pattern matching.
     /// </summary>
     /// <param name="ignoreCase">
@@ -407,6 +460,51 @@ public sealed class FileQueryBuilder {
         ArgumentNullException.ThrowIfNull(errorRecovery);
 
         _errorRecovery = errorRecovery;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures optional traversal safety budgets (entries scanned, matched bytes, duration).
+    /// </summary>
+    /// <remarks>
+    /// Budgets are opt-in guardrails for untrusted or unexpectedly huge trees. Exceeding a
+    /// budget throws <see cref="FileQueryLimitExceededException"/> instead of silently
+    /// truncating results; entries yielded before the crossing entry remain valid.
+    /// </remarks>
+    /// <param name="limits">The safety budgets to apply.</param>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="limits"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown by <see cref="Build"/> when a budget is negative.</exception>
+    public FileQueryBuilder WithLimits(FileQueryLimits limits) {
+        ArgumentNullException.ThrowIfNull(limits);
+
+        _limits = limits;
+        return this;
+    }
+
+    /// <summary>
+    /// Applies the safe traversal preset: follow symbolic links with cycle detection, skip
+    /// inaccessible entries, and skip recoverable IO errors.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is the pit of success for trees that may contain symbolic links. It sets
+    /// <see cref="SymlinkPolicy.FollowWithCycleDetection"/> (preserving the configured
+    /// traversal strategy), <c>IgnoreInaccessible(true)</c>, and the
+    /// <see cref="FileQueryErrorRecoveryOptions.Skip"/> policy.
+    /// </para>
+    /// <para>
+    /// The preset only assigns the three options above; every other configured option is left
+    /// untouched. Assignment is per-option last-writer-wins: an explicit setter called after
+    /// <see cref="WithSafeDefaults"/> overrides that option, and calling
+    /// <see cref="WithSafeDefaults"/> after an explicit setter overrides it back.
+    /// </para>
+    /// </remarks>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    public FileQueryBuilder WithSafeDefaults() {
+        WithSymlinkPolicy(SymlinkPolicy.FollowWithCycleDetection);
+        _ignoreInaccessible = true;
+        _errorRecovery = FileQueryErrorRecoveryOptions.Skip;
         return this;
     }
 
@@ -508,6 +606,25 @@ public sealed class FileQueryBuilder {
     /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
     public FileQueryBuilder UseGitIgnoreFiles(GitIgnoreOptions? options = null) {
         _gitIgnoreFiles = options ?? new GitIgnoreOptions();
+        return this;
+    }
+
+    /// <summary>
+    /// Excludes the curated set of well-known junk directories (version-control metadata,
+    /// restored dependencies, and build/test outputs) with the lowest precedence, so explicit
+    /// patterns and ignore files always override it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is shorthand for loading the standard-excludes preset through
+    /// <see cref="UseGitIgnoreFiles(GitIgnoreOptions)"/>; it can be combined with explicit
+    /// ignore-file settings, which are preserved. See the Git ignore guide for the full
+    /// directory list and per-entry rationale.
+    /// </para>
+    /// </remarks>
+    /// <returns>The current <see cref="FileQueryBuilder"/> instance for method chaining.</returns>
+    public FileQueryBuilder WithStandardExcludes() {
+        _standardExcludes = true;
         return this;
     }
 
@@ -699,8 +816,11 @@ public sealed class FileQueryBuilder {
                 ModifiedAfter: _modifiedAfter,
                 ModifiedBefore: _modifiedBefore,
                 AttributesToSkip: _attributesToSkip,
-                GitIgnoreFiles: _gitIgnoreFiles,
-                IncludeDirectories: _includeDirectories
+                GitIgnoreFiles: _standardExcludes
+                    ? (_gitIgnoreFiles ?? new GitIgnoreOptions()) with { IncludeStandardExcludes = true }
+                    : _gitIgnoreFiles,
+                IncludeDirectories: _includeDirectories,
+                Limits: _limits
             ) {
                 IncludedPaths = _includedPaths
             }

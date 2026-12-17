@@ -1,8 +1,9 @@
 # Jeninnet.FileQuery.Analyzers.CodeFix
 
-Code-fix assembly for `JNQ1001` (malformed file-query pattern literal). It is built separately
-from the analyzer because code fixes require the Roslyn Workspaces libraries, while the analyzer
-itself must remain loadable in the compiler process without them.
+Code-fix assembly for `JNQ1001` (malformed file-query pattern literal) and `JNQ1002`
+(unsafe `SymlinkPolicy.Follow`). It is built separately from the analyzer because code fixes
+require the Roslyn Workspaces libraries, while the analyzer itself must remain loadable in
+the compiler process without them.
 
 This project is **not published as its own package**. The
 [`Jeninnet.FileQuery.Analyzers`](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/src/Jeninnet.FileQuery.Analyzers/README.md) package packs both
@@ -12,6 +13,8 @@ assemblies under `analyzers/dotnet/cs/`.
 
 - Offers **Close the character class with ']'** when a pattern has an unterminated `[`.
 - Applies the fix only when appending `]` produces a structurally valid pattern.
+- Offers **Use FollowWithCycleDetection** for `JNQ1002`, rewriting the enum reference
+  (same reachability, plus the cycle guard).
 - Preserves the original string literal style (regular, verbatim, or raw).
 - Does not attempt to repair ambiguous patterns or guess missing content.
 

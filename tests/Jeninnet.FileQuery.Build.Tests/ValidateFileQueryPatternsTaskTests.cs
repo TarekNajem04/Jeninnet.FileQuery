@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.Security;
@@ -88,6 +87,39 @@ public sealed class ValidateFileQueryPatternsTaskTests {
 
         task.Execute().Should().BeTrue();
         engine.Errors.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Multiple invalid patterns each produce a JNQ2001 error in one build.
+    /// </summary>
+    [TestMethod]
+    public void Execute_MultipleInvalidPatterns_ReportsEveryError() {
+        var engine = new MockBuildEngine();
+        var task = new ValidateFileQueryPatternsTask {
+            BuildEngine = engine,
+            Patterns = [new TaskItem("src/[abc"), new TaskItem("{a,b")]
+        };
+
+        task.Execute().Should().BeFalse();
+        engine.Errors.Should().HaveCount(2);
+        engine.Errors[0].Code.Should().Be("JNQ2001");
+        engine.Errors[1].Code.Should().Be("JNQ2001");
+    }
+
+    /// <summary>
+    /// A structurally valid pattern that fails compilation invariants still fails the build.
+    /// </summary>
+    [TestMethod]
+    public void Execute_InvariantViolation_ReportsError() {
+        var engine = new MockBuildEngine();
+        var task = new ValidateFileQueryPatternsTask {
+            BuildEngine = engine,
+            Patterns = [new TaskItem("**a")]
+        };
+
+        task.Execute().Should().BeFalse();
+        engine.Errors.Should().HaveCount(1);
+        engine.Errors[0].Code.Should().Be("JNQ2001");
     }
 
     /// <summary>

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Engine;
@@ -98,5 +97,30 @@ public sealed class FileQueryObservabilityDeepTests {
         progress.EntriesScanned.Should().Be(2);
         progress.FilesMatched.Should().Be(3);
         progress.CurrentPath.Should().Be("/root/a.txt");
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="FileQueryErrorRecoveryOptions"/> validation throws when retry attempts are negative.
+    /// </summary>
+    [TestMethod]
+    public void FileQueryErrorRecoveryOptions_Validation_ShouldThrowWhenNegativeRetryAttempts() =>
+        FluentActions.Invoking(static () => {
+            var options = new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1);
+            options.Validate();
+        }).Should().ThrowExactly<ArgumentOutOfRangeException>();
+
+    /// <summary>
+    /// Verifies that <see cref="FileQueryOptions"/> validation propagates error recovery validation.
+    /// </summary>
+    [TestMethod]
+    public void FileQueryOptions_Validation_ShouldPropagateErrorRecoveryValidation() {
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new PatternInput(["*"]),
+                ErrorRecovery: new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1)
+            )
+        );
+
+        FluentActions.Invoking(options.Validate).Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 }

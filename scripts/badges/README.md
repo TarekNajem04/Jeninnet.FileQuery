@@ -18,7 +18,7 @@ pwsh scripts/badges/generate.ps1 -SkipTests
 | Badge | Source |
 |---|---|
 | `badges/architecture.svg` | Architecture test gate (`FullyQualifiedName~Architecture`) |
-| `badges/frameworks.svg` | `TargetFramework` in `Directory.Build.props` |
+| `badges/frameworks.svg` | `RuntimeTargetFrameworks` in `Directory.Build.props` (legacy `TargetFramework` fallback) |
 | `badges/packages.svg` | API-documented project count in `docs/docfx.json` |
 | `badges/coverage.svg` | `Line coverage` in `artifacts/coverage/Summary.txt` (or `not run`) |
 

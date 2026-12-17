@@ -52,7 +52,7 @@ Jeninnet.FileQuery replaces it with a **compile-then-execute** pipeline:
 dotnet add package Jeninnet.FileQuery
 ```
 
-Requires .NET 10 or later.
+Targets `net10.0` and `net11.0` (.NET 10 baseline).
 
 ---
 
@@ -193,6 +193,81 @@ No Git executable is required. The CLI exposes the same behavior with `--ignore-
 
 ---
 
+## Repository-aware queries
+
+Start from anywhere inside a working tree; the query roots itself at the repository and
+loads every ignore file with no further configuration:
+
+```csharp
+var files = FileQueryBuilder.FromRepository(@"C:\code\my-repo\src")
+    .Where("**", "!**/*.cs")
+    .Execute();
+```
+
+`FromRepository` walks up to the enclosing `.git` directory (worktrees included) and enables
+ignore-file loading with global-excludes auto-detection (`core.excludesFile` from the repo
+config, then the XDG default). Its CLI twin is `--repo`. See
+[Repository Queries](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/repository-queries.md).
+
+---
+
+## Safe preset and standard excludes
+
+Two one-call presets remove the most common configuration mistakes:
+
+```csharp
+// Cycle-safe links, skipped inaccessible entries, skipped recoverable errors
+var safe = FileQuery.From(root).WithSafeDefaults().Execute();
+
+// The usual junk (VCS metadata, dependencies, build outputs) at the lowest precedence
+var clean = FileQuery.From(root).WithStandardExcludes().Execute();
+```
+
+Both preserve every other configured option; later setters win per option. The CLI twins are
+`--safe` (an explicit `--symlinks` wins) and `--standard-excludes`.
+
+---
+
+## Exporting results
+
+```csharp
+using Jeninnet.FileQuery.Export;
+
+var result = FileQueryExport.CopyTo(
+    FileQuery.From(root).Where("**", "!**/*.cs").Execute(),
+    sourceRoot: root,
+    destination: @"C:\staging\drop",
+    options: new FileQueryCopyOptions(Policy: FileQueryCopyPolicy.Skip, DryRun: true));
+
+Console.WriteLine($"{result.FilesCopied} files, {result.BytesCopied} bytes");
+```
+
+Copies stream through temporary siblings (no truncated files), multi-root batches scope by
+`RootPath`, and `DryRun` counts without writing. Copy-only: nothing is moved or deleted. See
+[Exporting Results](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/exporting-results.md).
+
+---
+
+## Watching for changes
+
+```csharp
+using Jeninnet.FileQuery.Watching;
+
+using var watcher = new FileQueryWatcher(query);
+watcher.Changed += (_, change) =>
+{
+    foreach (var added in change.Added) { Console.WriteLine($"added: {added}"); }
+    foreach (var removed in change.Removed) { Console.WriteLine($"removed: {removed}"); }
+};
+watcher.Start();
+```
+
+Re-runs the query on filesystem changes with debounce, rename-as-remove+add semantics, and a
+documented event-loss contract (physical filesystems only). See
+[Watch Queries](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/watch-queries.md).
+
+---
+
 ## Incremental scans
 
 Restrict a query to paths reported by a diff, watcher, or external index:
@@ -305,12 +380,18 @@ for the full design.
 | `FileQueryBuilder.Where(...)` | Add untyped, typed, or delimited patterns |
 | `UsingHybrid/UsingGitIgnore/UsingGlob/UsingRegex` | Select interpretation and matching mode |
 | `IgnoreCase` / `IgnoreInaccessible` | Case and inaccessible-entry policy |
-| `WithRecursion` / `WithMaxDepth` / `WithTraversal` | Depth limit, DFS/BFS strategy, symlink policy |
+| `WithRecursion` / `WithMaxDepth` / `WithTraversal` / `WithSymlinkPolicy` | Depth limit, DFS/BFS strategy, symlink policy (policy-only setter preserves strategy) |
 | `MinSize` / `MaxSize` / `ModifiedAfter` / `ModifiedBefore` / `AttributesToSkip` | Metadata filters |
 | `UseGitIgnoreFiles` | Load Git ignore files |
+| `FileQueryBuilder.FromRepository` | Root at the enclosing Git repo with auto-loaded ignores |
+| `WithSafeDefaults` | Cycle-safe links, skipped inaccessible entries/errors |
+| `WithStandardExcludes` | Exclude the curated junk-directory set |
+| `FileQueryExport.CopyTo` / `CopyToAsync` | Recreate the matched tree in a destination (optional timestamp preservation) |
+| `FileQueryWatcher` | Re-run on filesystem changes with add/remove/modify reports |
 | `RestrictToPaths` | Diff-aware allow-list |
 | `IncludeDirectories` | Yield directories from the same walk |
 | `WithDiagnostics` / `WithErrorRecovery` | Diagnostics and IO recovery |
+| `WithLimits` | Safety budgets (max entries/bytes/duration) with loud failure |
 | `Build` | Produce an immutable `FileQuery` |
 | `Execute` / `ExecuteAsync` | Path results |
 | `ExecuteEntries` / `ExecuteEntriesAsync` | `FileQueryEntry` metadata results |
@@ -344,6 +425,9 @@ Test projects use the standalone
 - [Pattern language](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/specification/pattern-language.md)
 - [Entry metadata and filters](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/entry-metadata-and-filters.md)
 - [Git ignore files](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/gitignore-files.md)
+- [Repository queries](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/repository-queries.md)
+- [Exporting results](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/exporting-results.md)
+- [Watch queries](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/watch-queries.md)
 - [Directory results](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/directory-results.md)
 - [Observability and diagnostics](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/observability-and-diagnostics.md)
 - [Native AOT](https://github.com/TarekNajem04/Jeninnet.FileQuery/blob/main/docs/guides/native-aot.md)

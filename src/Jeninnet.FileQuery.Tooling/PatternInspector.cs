@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.Text;
@@ -11,6 +10,7 @@ using Jeninnet.FileQuery.Matching;
 using Jeninnet.FileQuery.Patterns.Analysis;
 using Jeninnet.FileQuery.Patterns.Classification;
 using Jeninnet.FileQuery.Patterns.Compilation;
+using Jeninnet.FileQuery.Patterns.Exceptions;
 using Jeninnet.FileQuery.Patterns.Syntax;
 using Jeninnet.FileQuery.Patterns.Syntax.CharacterClasses;
 using Jeninnet.FileQuery.Patterns.Tokenization;
@@ -58,6 +58,45 @@ public static class PatternInspector {
 
         var (isMalformed, error, position, segment) = PatternValidator.Validate(pattern.AsSpan());
         return new PatternValidation(!isMalformed, error, position, segment);
+    }
+
+    /// <summary>
+    /// Validates several raw patterns through the full compilation pipeline, preserving input order.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="Validate(string)"/> (structural only), each entry is also compiled with
+    /// automatic dialect classification, so invariant and compiler failures (for example a
+    /// misplaced <c>**</c> or a malformed regex) are reported here — the same verdicts the engine,
+    /// <c>doctor</c>, and the MSBuild validation task produce. The result list aligns
+    /// index-for-index with <paramref name="patterns"/>, so callers can map failures back to their
+    /// sources (for example MSBuild items) in one pass.
+    /// </remarks>
+    /// <param name="patterns">The pattern texts to validate.</param>
+    /// <returns>One validation result per input pattern, in input order.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="patterns"/> or an element is <see langword="null"/>.</exception>
+    public static IReadOnlyList<PatternValidation> ValidateAll(IEnumerable<string> patterns) {
+        ArgumentNullException.ThrowIfNull(patterns);
+
+        var results = new List<PatternValidation>();
+
+        foreach(var pattern in patterns) {
+            var structural = Validate(pattern);
+
+            if(!structural.IsValid) {
+                results.Add(structural);
+                continue;
+            }
+
+            try {
+                _ = FileQueryPatternSet.Compile([pattern]);
+                results.Add(structural);
+            }
+            catch(PatternException exception) {
+                results.Add(new PatternValidation(false, exception.Message, exception.Position, exception.Segment));
+            }
+        }
+
+        return results;
     }
 
     /// <summary>

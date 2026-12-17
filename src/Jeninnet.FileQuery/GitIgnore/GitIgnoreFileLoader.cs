@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using Jeninnet.FileQuery.Patterns.Exceptions;
@@ -14,10 +13,10 @@ namespace Jeninnet.FileQuery.GitIgnore;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Precedence follows Git: global excludes, then <c>.git/info/exclude</c>, then the root
-/// <c>.gitignore</c>, then nested <c>.gitignore</c> files in parent-before-child order. The
-/// engine appends the caller's own patterns after the loaded rules, so explicit query patterns
-/// always win.
+/// Precedence follows Git: the standard-excludes preset (when enabled), then global
+/// excludes, then <c>.git/info/exclude</c>, then the root <c>.gitignore</c>, then nested
+/// <c>.gitignore</c> files in parent-before-child order. The engine appends the caller's
+/// own patterns after the loaded rules, so explicit query patterns always win.
 /// </para>
 /// <para>
 /// A rule from <c>sub/.gitignore</c> is scoped to <c>sub</c>: rules containing a slash are
@@ -48,17 +47,21 @@ internal static class GitIgnoreFileLoader {
 
         var patterns = new List<string>();
 
-        if(!string.IsNullOrWhiteSpace(options.GlobalExcludesFile)) {
-            var globalPath = ResolvePath(options.GlobalExcludesFile, queryRoot, fileSystem);
+        if(options.IncludeStandardExcludes) {
+            patterns.AddRange(StandardExcludes.Patterns);
+        }
 
-            if(globalPath is not null) {
-                AddFile(globalPath, baseRelativePath: string.Empty, fileSystem, patterns);
-            }
+        var globalPath = ResolveGlobalExcludesPath(options, fileSystem, queryRoot);
+
+        if(globalPath is not null) {
+            AddFile(globalPath, baseRelativePath: string.Empty, fileSystem, patterns);
         }
 
         if(options.IncludeInfoExclude) {
             AddRepositoryExcludes(fileSystem, queryRoot, patterns);
         }
+
+        AddAncestorIgnoreFiles(fileSystem, queryRoot, patterns);
 
         var rootIgnoreFile = Path.Combine(queryRoot, GIT_IGNORE_FILE);
 
@@ -71,6 +74,32 @@ internal static class GitIgnoreFileLoader {
         }
 
         return patterns;
+    }
+
+    /// <summary>
+    /// Resolves the effective global excludes file: an explicit path always wins, otherwise
+    /// auto-detection applies when enabled.
+    /// </summary>
+    /// <param name="options">The ignore-file loading settings.</param>
+    /// <param name="fileSystem">The filesystem abstraction.</param>
+    /// <param name="queryRoot">The absolute query root.</param>
+    /// <returns>The absolute global excludes path, or <see langword="null"/> when none applies.</returns>
+    private static string? ResolveGlobalExcludesPath(GitIgnoreOptions options, IFileSystem fileSystem, string queryRoot) {
+        if(!string.IsNullOrWhiteSpace(options.GlobalExcludesFile)) {
+            return ResolvePath(options.GlobalExcludesFile, queryRoot, fileSystem);
+        }
+
+        if(!options.AutoDetectGlobalExcludes) {
+            return null;
+        }
+
+        var repository = GitRepositoryDiscovery.FindRepository(fileSystem, queryRoot);
+
+        if(repository is null) {
+            return null;
+        }
+
+        return GitRepositoryDiscovery.DetectGlobalExcludesFile(fileSystem, repository.Value.GitDirectory);
     }
 
     /// <summary>
@@ -186,15 +215,15 @@ internal static class GitIgnoreFileLoader {
     }
 
     /// <summary>
-    /// Loads <c>.git/info/exclude</c> from the containing repository, when the query root is
-    /// the repository root. Rules are repository-root relative, so a query rooted deeper only
-    /// receives the unanchored rules that can still apply below it.
+    /// Loads <c>.git/info/exclude</c> from the containing repository. Rules are
+    /// repository-root relative and are rebased onto the query root (see
+    /// <see cref="RewriteRepositoryRule"/>), including wildcard ancestor rules.
     /// </summary>
     /// <param name="fileSystem">The filesystem abstraction.</param>
     /// <param name="queryRoot">The absolute query root.</param>
     /// <param name="patterns">The target pattern list.</param>
     private static void AddRepositoryExcludes(IFileSystem fileSystem, string queryRoot, List<string> patterns) {
-        var repository = FindRepository(fileSystem, queryRoot);
+        var repository = GitRepositoryDiscovery.FindRepository(fileSystem, queryRoot);
 
         if(repository is null) {
             return;
@@ -221,84 +250,44 @@ internal static class GitIgnoreFileLoader {
     }
 
     /// <summary>
-    /// Finds the Git working tree that contains the query root.
+    /// Loads <c>.gitignore</c> files from ancestor directories between the repository root
+    /// and the query root (exclusive), rebasing each file's rules onto the query root.
+    /// Git reads every parent <c>.gitignore</c>; without this step a subdirectory query
+    /// would miss rules that Git itself applies. Files are appended shallowest first so
+    /// deeper files keep the higher precedence, matching Git's last-match-wins order.
+    /// The query root's own <c>.gitignore</c> is loaded by the caller as the root file.
     /// </summary>
     /// <param name="fileSystem">The filesystem abstraction.</param>
     /// <param name="queryRoot">The absolute query root.</param>
-    /// <returns>The working directory and Git directory, or <see langword="null"/> when not in a repository.</returns>
-    private static (string WorkingDirectory, string GitDirectory)? FindRepository(IFileSystem fileSystem, string queryRoot) {
-        var current = queryRoot;
+    /// <param name="patterns">The target pattern list.</param>
+    private static void AddAncestorIgnoreFiles(IFileSystem fileSystem, string queryRoot, List<string> patterns) {
+        var repository = GitRepositoryDiscovery.FindRepository(fileSystem, queryRoot);
 
-        while(!string.IsNullOrEmpty(current)) {
-            var gitPath = Path.Combine(current, GIT_DIRECTORY);
+        if(repository is null) {
+            return;
+        }
 
-            if(fileSystem.DirectoryExists(gitPath)) {
-                return (current, gitPath);
+        var relativeRoot = Path.GetRelativePath(repository.Value.WorkingDirectory, queryRoot)
+            .Replace('\\', '/');
+
+        if(relativeRoot is "." ||
+            Path.IsPathRooted(relativeRoot) ||
+            relativeRoot.StartsWith("../", StringComparison.Ordinal)) {
+            return;
+        }
+
+        var segments = relativeRoot.Split('/');
+        var current = repository.Value.WorkingDirectory;
+
+        for(var i = 0; i < segments.Length; i++) {
+            var ignoreFile = Path.Combine(current, GIT_IGNORE_FILE);
+
+            if(fileSystem.FileExists(ignoreFile)) {
+                var rebasedRoot = string.Join("/", segments[i..]);
+                AddRepositoryFile(ignoreFile, rebasedRoot, fileSystem, patterns);
             }
 
-            if(fileSystem.FileExists(gitPath)) {
-                var gitDirectory = ReadWorktreeGitDirectory(gameFile: gitPath, workingDirectory: current, fileSystem);
-
-                if(gitDirectory is not null) {
-                    return (current, gitDirectory);
-                }
-            }
-
-            var parent = Path.GetDirectoryName(current);
-
-            if(string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal)) {
-                break;
-            }
-
-            current = parent;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Resolves the <c>gitdir:</c> pointer used by Git worktrees.
-    /// </summary>
-    /// <param name="gameFile">The path of the <c>.git</c> file.</param>
-    /// <param name="workingDirectory">The directory containing the <c>.git</c> file.</param>
-    /// <param name="fileSystem">The filesystem abstraction.</param>
-    /// <returns>The absolute Git directory, or <see langword="null"/> when the pointer is missing.</returns>
-    private static string? ReadWorktreeGitDirectory(string gameFile, string workingDirectory, IFileSystem fileSystem) {
-        string[] lines;
-
-        try {
-            lines = fileSystem.ReadAllLines(gameFile);
-        }
-        catch(IOException) {
-            return null;
-        }
-        catch(UnauthorizedAccessException) {
-            return null;
-        }
-
-        if(lines.Length == 0) {
-            return null;
-        }
-
-        const string prefix = "gitdir:";
-
-        if(!lines[0].StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
-            return null;
-        }
-
-        var target = lines[0][prefix.Length..].Trim();
-
-        if(target.Length == 0) {
-            return null;
-        }
-
-        try {
-            return Path.IsPathRooted(target)
-                ? target
-                : fileSystem.GetFullPath(target, workingDirectory);
-        }
-        catch(ArgumentException) {
-            return null;
+            current = Path.Combine(current, segments[i]);
         }
     }
 
@@ -381,7 +370,7 @@ internal static class GitIgnoreFileLoader {
     /// </summary>
     /// <param name="rule">The root-relative rule.</param>
     /// <returns><see langword="true"/> when the rule compiles.</returns>
-    private static bool IsSupportedRule(string rule) {
+    internal static bool IsSupportedRule(string rule) {
         try {
             _ = FileQueryPatternSet.Compile(
                 new PatternInput(
@@ -542,15 +531,100 @@ internal static class GitIgnoreFileLoader {
         string relativeRoot,
         StringComparison comparison
     ) {
-        if(!IsAncestorRule(rule.ContentWithoutTrailingSlash, relativeRoot, comparison)) {
-            return pattern;
+        if(IsAncestorRule(rule.ContentWithoutTrailingSlash, relativeRoot, comparison)) {
+            return rule.Negated ? null : "/**";
         }
 
-        return rule.Negated ? null : "/**";
+        // A wildcard directory rule (for example "s*/") can exclude an ancestor directory
+        // of the query root even though its text is not a literal prefix of the root path.
+        // Negated rules keep their unanchored meaning below the root.
+        if(!rule.Negated && MatchesAnyPrefixSegment(rule, relativeRoot, comparison)) {
+            return "/**";
+        }
+
+        return pattern;
     }
 
     /// <summary>
-    /// Rebases a root-anchored or multi-segment rule onto the query root.
+    /// Determines whether an unanchored single-segment rule matches any segment of the
+    /// repository-relative query root path.
+    /// </summary>
+    /// <param name="rule">The parsed rule.</param>
+    /// <param name="relativeRoot">The query root relative to the repository root.</param>
+    /// <param name="comparison">The path comparison mode.</param>
+    /// <returns><see langword="true"/> when a prefix segment matches the rule.</returns>
+    private static bool MatchesAnyPrefixSegment(RepositoryRule rule, string relativeRoot, StringComparison comparison) {
+        var segmentPattern = rule.ContentWithoutTrailingSlash;
+
+        if(!IsWildcardSegment(segmentPattern)) {
+            return false;
+        }
+
+        return relativeRoot.Split('/')
+            .Any(segment => MatchesSegmentPattern(segmentPattern, segment, comparison));
+    }
+
+    /// <summary>
+    /// Determines whether a path segment contains an unescaped wildcard character
+    /// (<c>*</c>, <c>?</c>, or <c>[</c>).
+    /// </summary>
+    /// <param name="segment">The path segment.</param>
+    /// <returns><see langword="true"/> when the segment contains a wildcard.</returns>
+    private static bool IsWildcardSegment(string segment) {
+        var i = 0;
+
+        while(i < segment.Length) {
+            var c = segment[i++];
+
+            if(c == '\\') {
+                i++;
+                continue;
+            }
+
+            if(c is '*' or '?' or '[') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether a single-segment wildcard pattern matches a literal path segment.
+    /// Uses the compiled segment tokens directly: <c>IsMatch</c> on a pattern set answers
+    /// the inclusion question (negated by GitIgnore semantics), which is the opposite of
+    /// the pattern-match question asked here.
+    /// </summary>
+    /// <param name="patternSegment">The pattern segment (may contain wildcards).</param>
+    /// <param name="pathSegment">The literal path segment.</param>
+    /// <param name="comparison">The path comparison mode.</param>
+    /// <returns><see langword="true"/> when the pattern matches the segment.</returns>
+    private static bool MatchesSegmentPattern(string patternSegment, string pathSegment, StringComparison comparison) {
+        try {
+            var compiled = CompiledPatternFactory.Compile(PatternKind.GitIgnore, [patternSegment]);
+
+            if(compiled.Count == 0) {
+                return false;
+            }
+
+            var tokens = compiled[0].Segments[^1];
+            var cmp = comparison == StringComparison.OrdinalIgnoreCase
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return SegmentInstructionMatcher.MatchSegment(pathSegment.AsSpan(), tokens, cmp);
+        }
+        catch(PatternException) {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Rebases a root-anchored or multi-segment rule onto the query root by walking the
+    /// rule and prefix segment lists together:
+    /// literal segments must align exactly, single-segment wildcards consume one prefix
+    /// segment when they match it, and a <c>**</c> segment absorbs the remaining prefix
+    /// (the rest of the rule then keeps any-depth meaning below the query root).
     /// </summary>
     /// <param name="rule">The parsed rule.</param>
     /// <param name="relativeRoot">The query root relative to the repository root.</param>
@@ -561,14 +635,76 @@ internal static class GitIgnoreFileLoader {
         string relativeRoot,
         StringComparison comparison
     ) {
-        var prefix = $"{relativeRoot}/";
+        var prefixSegments = relativeRoot.Split('/');
+        var ruleSegments = rule.ContentWithoutTrailingSlash.Split('/');
+        var prefixIndex = 0;
+        var ruleIndex = 0;
 
-        if(!rule.Content.StartsWith(prefix, comparison)) {
-            return null;
+        while(prefixIndex < prefixSegments.Length) {
+            if(ruleIndex >= ruleSegments.Length) {
+                // The rule is exhausted above the query root (equal and literal-ancestor
+                // cases are handled by the caller); it cannot affect entries below.
+                return null;
+            }
+
+            var segment = ruleSegments[ruleIndex];
+
+            if(string.Equals(segment, "**", StringComparison.Ordinal)) {
+                // ** absorbs the remaining prefix; the remainder (starting with **)
+                // keeps its any-depth meaning below the query root.
+                return JoinRemainder(rule, ruleSegments, ruleIndex, anchored: false);
+            }
+
+            if(!SegmentMatchesPrefix(segment, prefixSegments[prefixIndex], comparison)) {
+                return null;
+            }
+
+            prefixIndex++;
+            ruleIndex++;
         }
 
-        var remainder = rule.Content[prefix.Length..];
-        return rule.Negated ? $"!/{remainder}" : $"/{remainder}";
+        if(ruleIndex >= ruleSegments.Length) {
+            // The rule targets the query root itself (possibly through wildcards).
+            return rule.Negated ? "!/**" : "/**";
+        }
+
+        return JoinRemainder(rule, ruleSegments, ruleIndex, anchored: true);
+    }
+
+    /// <summary>
+    /// Determines whether a rule segment matches the corresponding query-root prefix segment,
+    /// through wildcard matching for wildcard segments and literal equality otherwise.
+    /// </summary>
+    /// <param name="segment">The rule segment.</param>
+    /// <param name="prefixSegment">The query-root prefix segment.</param>
+    /// <param name="comparison">The path comparison mode.</param>
+    /// <returns><see langword="true"/> when the segment matches the prefix segment.</returns>
+    private static bool SegmentMatchesPrefix(string segment, string prefixSegment, StringComparison comparison) =>
+        IsWildcardSegment(segment)
+            ? MatchesSegmentPattern(segment, prefixSegment, comparison)
+            : string.Equals(segment, prefixSegment, comparison);
+
+    /// <summary>
+    /// Joins the unconsumed rule segments back into a rule, restoring negation, the
+    /// directory-only marker, and the leading slash for anchored remainders.
+    /// </summary>
+    /// <param name="rule">The parsed rule.</param>
+    /// <param name="ruleSegments">The rule segments.</param>
+    /// <param name="fromIndex">The first unconsumed segment index.</param>
+    /// <param name="anchored">Whether the remainder is anchored at the query root (leading slash).</param>
+    /// <returns>The rebased rule.</returns>
+    private static string JoinRemainder(RepositoryRule rule, string[] ruleSegments, int fromIndex, bool anchored) {
+        var remainder = string.Join("/", ruleSegments[fromIndex..]);
+
+        if(rule.Content.Length != rule.ContentWithoutTrailingSlash.Length) {
+            remainder += "/";
+        }
+
+        if(anchored) {
+            remainder = $"/{remainder}";
+        }
+
+        return rule.Negated ? $"!{remainder}" : remainder;
     }
 
     /// <summary>

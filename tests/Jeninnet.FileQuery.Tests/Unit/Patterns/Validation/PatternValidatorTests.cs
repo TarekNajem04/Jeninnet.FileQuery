@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Unit.Patterns.Validation;
@@ -173,4 +172,17 @@ public sealed class PatternValidatorTests {
 
     private static void AssertNotMalformed(string pattern) =>
         PatternValidator.IsMalformed(pattern.AsSpan()).Should().BeFalse(because: $"Pattern '{pattern}' must not be reported as malformed.");
+
+    /// <summary>
+    /// PatternClassifier must not return <see cref="PatternKind.Unknown"/>
+    /// for a pattern containing a POSIX class.
+    /// Returning Unknown causes a pattern exception at runtime.
+    /// </summary>
+    [TestMethod]
+    public void Classifier_PatternWithPosixClass_DoesNotReturnUnknown() {
+        var kind = PatternClassifier.Classify("!file[[:digit:]].txt");
+
+        kind.Should().NotBe(PatternKind.Unknown, because: "A pattern containing a POSIX class must not be classified as Unknown. " +
+            "Unknown causes a PatternException at compile time.");
+    }
 }

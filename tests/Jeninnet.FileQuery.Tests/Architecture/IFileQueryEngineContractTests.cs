@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tests.Architecture;
@@ -119,4 +118,56 @@ public class IFileQueryEngineContractTests {
     /// Gets or sets TestContext.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>Tests Execute_NullQuery_ShouldThrow.</summary>
+    [TestMethod]
+    public void Execute_NullQuery_ShouldThrow() => FluentActions.Invoking(() => _engine.Execute(null!, TestContext.CancellationToken)).Should().ThrowExactly<ArgumentNullException>();
+
+    /// <summary>Tests Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_NullQuery_ShouldThrowAsync_Legacy() => await ((Func<Task>)(async () => {
+        await foreach(var _ in _engine.ExecuteAsync(null!, TestContext.CancellationToken)) {
+            /*
+             * Empty loop body; the exception should be thrown before any iteration occurs.
+             */
+        }
+    })).Should().ThrowAsync<ArgumentNullException>();
+
+    /// <summary>Tests Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException.</summary>
+    [TestMethod]
+    public void Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException() {
+        var query = new FileQuery(
+            rootPath: Path.Combine(
+                path1: Path.GetTempPath(),
+                path2: Guid.NewGuid().ToString("n")
+            ),
+            new FileQueryOptions(new FileQueryOptionsConfig(new([])))
+        );
+
+        void Act() => _ = _engine.Execute(query, TestContext.CancellationToken).ToList();
+
+        FluentActions.Invoking(Act).Should().ThrowExactly<DirectoryNotFoundException>();
+    }
+
+    /// <summary>Tests Execute_ShouldReturnEmpty_WhenExcludeAllPatternIsUsed.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_NonExistentDirectory_ShouldThrowDirectoryNotFoundExceptionAsync_Legacy() {
+        var query = new FileQuery(
+            rootPath: Path.Combine(
+                path1: Path.GetTempPath(),
+                path2: Guid.NewGuid().ToString("n")
+            ),
+            new FileQueryOptions(new FileQueryOptionsConfig(new([])))
+        );
+
+        async Task ActAsync() {
+            await foreach(var _ in _engine.ExecuteAsync(query, TestContext.CancellationToken)) {
+                /*
+                 * Empty loop body; the exception should be thrown before any iteration occurs.
+                 */
+            }
+        }
+
+        await ((Func<Task>)ActAsync).Should().ThrowAsync<DirectoryNotFoundException>();
+    }
 }

@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- .NET 10 SDK or later
+- .NET 10 SDK or later (.NET 11 SDK recommended: libraries multi-target `net10.0;net11.0`)
 - C# 14 (included in the .NET 10 SDK)
 
 ---
@@ -65,11 +65,11 @@ Install-Package Jeninnet.FileQuery.FileProviders      # optional
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Jeninnet.FileQuery" Version="2.0.0" />
+  <PackageReference Include="Jeninnet.FileQuery" Version="2.1.0" />
   <!-- Optional: -->
-  <PackageReference Include="Jeninnet.FileQuery.CommandLine" Version="2.0.0" />
-  <PackageReference Include="Jeninnet.FileQuery.DependencyInjection" Version="2.0.0" />
-  <PackageReference Include="Jeninnet.FileQuery.FileProviders" Version="2.0.0" />
+  <PackageReference Include="Jeninnet.FileQuery.CommandLine" Version="2.1.0" />
+  <PackageReference Include="Jeninnet.FileQuery.DependencyInjection" Version="2.1.0" />
+  <PackageReference Include="Jeninnet.FileQuery.FileProviders" Version="2.1.0" />
 </ItemGroup>
 ```
 
@@ -77,8 +77,8 @@ For build-time packages:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.0.0" PrivateAssets="all" />
-  <PackageReference Include="Jeninnet.FileQuery.Build" Version="2.0.0" PrivateAssets="all" />
+  <PackageReference Include="Jeninnet.FileQuery.Analyzers" Version="2.1.0" PrivateAssets="all" />
+  <PackageReference Include="Jeninnet.FileQuery.Build" Version="2.1.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -118,6 +118,7 @@ If the current directory contains files, their absolute paths are printed.
 | No files returned | `**` excludes everything and no later rule re-includes | Add a negated pattern such as `!**/*.cs` |
 | `.gitignore` rules ignored | Ingestion is opt-in | Call `UseGitIgnoreFiles()` or pass `--ignore-files` |
 | `IFileProvider` source returns nothing | Adapter uses virtual rooted paths | Start at `/` or the correct provider subpath |
+| Global tool ignores new flags after re-packing | Same version number: `update` is a silent no-op | Uninstall first, then `install --add-source ./artifacts`; verify with `--help` |
 
 ---
 

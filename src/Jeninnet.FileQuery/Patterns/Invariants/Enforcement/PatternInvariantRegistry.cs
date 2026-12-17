@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Patterns.Invariants.Enforcement;
@@ -22,6 +21,35 @@ internal sealed class PatternInvariantRegistry {
         _structural = grouped.FirstOrDefault(static g => g.Key == PatternInvariantPhase.Structural)?.ToArray() ?? [];
         _semantic = grouped.FirstOrDefault(static g => g.Key == PatternInvariantPhase.Semantic)?.ToArray() ?? [];
     }
+
+    /// <summary>
+    /// Creates the default registry with the standard invariant set for every phase.
+    /// </summary>
+    /// <returns>The default invariant registry.</returns>
+    public static PatternInvariantRegistry CreateDefault() => new([
+
+        // ---- Lexical phase ----
+        new LiteralNormalizationInvariant(),
+        new RegexSyntaxInvariant(),             // fixed: strips r: prefix
+        new EmptyPatternInvariant(),
+        new GlobPathSeparatorInvariant(),        // rejects Windows-style path separators
+
+        // ---- Structural phase ----
+        new CharacterClassRangeInvariant(),
+        new CharacterClassStructureInvariant(),
+        new CurrentDirectoryInvariant(),
+        new ParentTraversalInvariant(),
+        new RecursiveWildcardInSegmentInvariant(), // new: catches **a, a**
+        new RecursiveWildcardIsolationInvariant(), // token-based; also rejects adjacent **/**
+
+        // ---- Semantic phase ----
+        // GitIgnoreImplicitRecursiveInvariant replaces both:
+        //   - the removed PatternScanner.ApplyImplicitRecursiveWildcard
+        //   - the removed GitIgnoreNegationImplicitRecursiveInvariant
+        new GitIgnoreImplicitRecursiveInvariant(),
+        new GitIgnorePatternInvariant(),
+        new GlobPatternInvariant(),
+    ]);
 
     public void ValidateLexical(PatternCompilationContext context) => Validate(_lexical, context);
 

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tool.Tests;
@@ -19,7 +18,7 @@ public sealed class ExplainTests {
     public void Run_ShouldExplainIncludedAndExcludedFiles() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--gitignore", "**;!*.cs", "--explain");
+        var result = CliTestHost.Run("--root", environment.Root, "--gitignore", "**;!*.cs", "--explain");
 
         result.ExitCode.Should().Be(0);
 
@@ -37,7 +36,7 @@ public sealed class ExplainTests {
     public void Run_ShouldExplainFilesOnly() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--explain");
+        var result = CliTestHost.Run("--root", environment.Root, "--explain");
 
         result.ExitCode.Should().Be(0);
         SplitLines(result.Output).Should().NotContain(line => line.Split('\t')[1].EndsWith('/'));
@@ -50,7 +49,7 @@ public sealed class ExplainTests {
     public void Run_ShouldRejectExplainWithCount() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--count", "--explain");
+        var result = CliTestHost.Run("--root", environment.Root, "--count", "--explain");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--explain");
@@ -63,7 +62,7 @@ public sealed class ExplainTests {
     public void Run_ShouldRejectExplainWithNull() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--null", "--explain");
+        var result = CliTestHost.Run("--root", environment.Root, "--null", "--explain");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--explain");
@@ -76,7 +75,7 @@ public sealed class ExplainTests {
     public void Run_ShouldExplainInJson_WhenRequested() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--gitignore", "**;!*.cs", "--explain", "--json");
+        var result = CliTestHost.Run("--root", environment.Root, "--gitignore", "**;!*.cs", "--explain", "--json");
 
         result.ExitCode.Should().Be(0);
 
@@ -104,19 +103,6 @@ public sealed class ExplainTests {
         excluded.GetProperty("reason").GetString().Should().Contain("Exclude");
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
 
     /// <summary>
     /// Splits captured output into lines.
@@ -142,11 +128,4 @@ public sealed class ExplainTests {
         return environment;
     }
 
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 }

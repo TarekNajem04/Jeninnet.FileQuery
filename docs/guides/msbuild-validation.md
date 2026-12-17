@@ -8,7 +8,7 @@ SARIF 2.1.0 diagnostics for GitHub code scanning. It never executes a query.
 ## Installation
 
 ```xml
-<PackageReference Include="Jeninnet.FileQuery.Build" Version="2.0.0" PrivateAssets="all" />
+<PackageReference Include="Jeninnet.FileQuery.Build" Version="2.1.0" PrivateAssets="all" />
 ```
 
 The package contains the MSBuild task, its Tooling SDK dependency, and `build/` targets. It is a
@@ -26,7 +26,16 @@ build-time package; it adds no runtime reference.
 ```
 
 `FileQueryPatterns` is semicolon-delimited. A malformed pattern fails the build with `JNQ2001`
-before `CoreCompile`. Relative SARIF paths resolve against the project directory.
+before `CoreCompile`. Validation runs the full compilation pipeline (structural rules plus
+invariants and regex compilation), so the verdicts match what the engine would do at runtime.
+Every malformed pattern produces its own `JNQ2001` error in the same build. Relative SARIF
+paths resolve against the project directory.
+
+A failing build looks like this — note the rule id, the offending pattern, and the position:
+
+```text
+error JNQ2001: Invalid FileQuery pattern 'src/[abc': missing closing bracket (position 8) [C:\repo\App.csproj]
+```
 
 ---
 

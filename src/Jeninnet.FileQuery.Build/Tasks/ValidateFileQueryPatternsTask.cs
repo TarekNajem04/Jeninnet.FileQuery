@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using Jeninnet.FileQuery.Tooling;
@@ -42,10 +41,10 @@ public sealed class ValidateFileQueryPatternsTask : MSBuildTask {
     /// <inheritdoc/>
     public override bool Execute() {
         var diagnostics = new List<PatternDiagnostic>();
+        var validations = PatternInspector.ValidateAll(Patterns.Select(static item => item.ItemSpec));
 
-        foreach(var item in Patterns) {
+        foreach(var (item, validation) in Patterns.Zip(validations)) {
             var pattern = item.ItemSpec;
-            var validation = PatternInspector.Validate(pattern);
 
             if(validation.IsValid) {
                 continue;

@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery;
@@ -41,6 +40,15 @@ public sealed class FileQuery(string rootPath, FileQueryOptions options) {
     /// <param name="rootPath">The absolute path of the root directory.</param>
     /// <returns>A builder instance used to configure the query.</returns>
     public static FileQueryBuilder From(string rootPath) => new(rootPath, FileSystem.Instance);
+
+    /// <summary>
+    /// Creates a new <see cref="FileQueryBuilder"/> rooted at the Git repository that contains
+    /// the specified directory. See <see cref="FileQueryBuilder.FromRepository(string)"/>.
+    /// </summary>
+    /// <param name="startDirectory">A directory inside the Git working tree; the query is rooted at the repository root.</param>
+    /// <returns>A builder instance used to configure the query.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="startDirectory"/> is not inside a Git working tree.</exception>
+    public static FileQueryBuilder FromRepository(string startDirectory) => FileQueryBuilder.FromRepository(startDirectory);
 
     /// <summary>
     /// Creates a <see cref="FileQuery"/> without validating that the root path exists.

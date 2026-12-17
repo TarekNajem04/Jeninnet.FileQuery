@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 namespace Jeninnet.FileQuery.Tool.Tests;
@@ -17,7 +16,7 @@ public sealed class CliApplicationTests {
     /// </summary>
     [TestMethod]
     public void Run_ShouldShowHelp_WhenHelpIsRequested() {
-        var result = Run("--help");
+        var result = CliTestHost.Run("--help");
 
         result.ExitCode.Should().Be(0);
         result.Output.Should().Contain("--dialect");
@@ -30,7 +29,7 @@ public sealed class CliApplicationTests {
     /// </summary>
     [TestMethod]
     public void Run_ShouldShowVersion_WhenVersionIsRequested() {
-        var result = Run("--version");
+        var result = CliTestHost.Run("--version");
 
         result.ExitCode.Should().Be(0);
         string.IsNullOrWhiteSpace(result.Output).Should().BeFalse();
@@ -41,7 +40,7 @@ public sealed class CliApplicationTests {
     /// </summary>
     [TestMethod]
     public void Run_ShouldReturnUsageError_WhenOptionIsUnknown() {
-        var result = Run("--nope");
+        var result = CliTestHost.Run("--nope");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--nope");
@@ -52,7 +51,7 @@ public sealed class CliApplicationTests {
     /// </summary>
     [TestMethod]
     public void Run_ShouldReturnUsageError_WhenShortOptionIsUnknown() {
-        var result = Run("-x");
+        var result = CliTestHost.Run("-x");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("-x");
@@ -65,7 +64,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldAllowDashPatterns_AfterDoubleDash() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--count", "--", "--nope");
+        var result = CliTestHost.Run("--root", environment.Root, "--count", "--", "--nope");
 
         result.ExitCode.Should().Be(0);
         result.Output.Trim().Should().Be("5");
@@ -78,7 +77,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldReturnUsageError_WhenDialectIsInvalid() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--dialect", "bogus");
+        var result = CliTestHost.Run("--root", environment.Root, "--dialect", "bogus");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--dialect");
@@ -91,7 +90,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldReturnUsageError_WhenSymlinkPolicyIsInvalid() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--symlinks", "bogus");
+        var result = CliTestHost.Run("--root", environment.Root, "--symlinks", "bogus");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--symlinks");
@@ -104,7 +103,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldReturnUsageError_WhenDepthIsNegative() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--depth=-1");
+        var result = CliTestHost.Run("--root", environment.Root, "--depth=-1");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--depth");
@@ -117,7 +116,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldReturnUsageError_WhenNoRecursiveAndDepthAreCombined() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--no-recursive", "--depth", "1");
+        var result = CliTestHost.Run("--root", environment.Root, "--no-recursive", "--depth", "1");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--no-recursive");
@@ -130,7 +129,7 @@ public sealed class CliApplicationTests {
     public void Run_ShouldReturnUsageError_WhenForcedDialectUsesTypedOption() {
         using var environment = CreateEnvironment();
 
-        var result = Run("--root", environment.Root, "--dialect", "glob", "--gitignore", "!*.cs");
+        var result = CliTestHost.Run("--root", environment.Root, "--dialect", "glob", "--gitignore", "!*.cs");
 
         result.ExitCode.Should().Be(2);
         result.Error.Should().Contain("--dialect");
@@ -144,25 +143,12 @@ public sealed class CliApplicationTests {
         using var environment = CreateEnvironment();
         var missing = Path.Combine(environment.Root, "missing");
 
-        var result = Run("--root", missing);
+        var result = CliTestHost.Run("--root", missing);
 
         result.ExitCode.Should().Be(1);
         result.Error.Should().Contain("does not exist");
     }
 
-    /// <summary>
-    /// Runs the application with captured output streams.
-    /// </summary>
-    /// <param name="args">The command-line arguments.</param>
-    /// <returns>The exit code and captured streams.</returns>
-    private static CliResult Run(params string[] args) {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-
-        var exitCode = CliApplication.Run(args, output, error);
-
-        return new CliResult(exitCode, output.ToString(), error.ToString());
-    }
 
     /// <summary>
     /// Creates a small file tree used by validation tests.
@@ -180,11 +166,4 @@ public sealed class CliApplicationTests {
         return environment;
     }
 
-    /// <summary>
-    /// Captures the result of a command-line invocation.
-    /// </summary>
-    /// <param name="ExitCode">The process exit code.</param>
-    /// <param name="Output">The captured standard output.</param>
-    /// <param name="Error">The captured standard error.</param>
-    private sealed record CliResult(int ExitCode, string Output, string Error);
 }

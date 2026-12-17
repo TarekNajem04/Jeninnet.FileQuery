@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.IO.Enumeration;
@@ -31,37 +30,14 @@ internal sealed class FileSystem : IFileSystem {
         string directory,
         bool ignoreInaccessible,
         FileQueryErrorRecoveryOptions errorRecovery
-    ) {
-        var attempts = GetMaxAttempts(errorRecovery);
-        var yielded = 0;
-        var state = new EnumerationState();
-
-        try {
-            while(state.Attempt < attempts) {
-                var res = TryMoveNext(directory, state, ignoreInaccessible, errorRecovery, attempts, out var entry);
-                if(res == EnumerationResult.Break) {
-                    yield break;
-                }
-
-                if(res == EnumerationResult.Continue) {
-                    // A retry restarts the directory enumerator. Skip the entries that
-                    // were already yielded so callers never observe duplicates.
-                    state.Skip = yielded;
-                    continue;
-                }
-
-                if(entry.IsDirectory && !TryEnsureAccessible(entry.FullPath, ignoreInaccessible, errorRecovery)) {
-                    continue;
-                }
-
-                yielded++;
-                yield return entry;
-            }
-        }
-        finally {
-            state.Enumerator?.Dispose();
-        }
-    }
+    ) =>
+        GuardedEnumeration.EnumerateWithRetry(
+            FileSystemGuards.GetMaxAttempts(errorRecovery),
+            () => CreateEnumerator(directory),
+            static enumerator => enumerator.MoveNext(),
+            enumerator => enumerator.Current.IsDirectory && !TryEnsureAccessible(enumerator.Current.FullPath, ignoreInaccessible, errorRecovery) ? null : enumerator.Current,
+            ignoreInaccessible,
+            errorRecovery);
 
     /// <inheritdoc/>
     public async IAsyncEnumerable<FileSystemEntry> EnumerateAsync(
@@ -79,34 +55,15 @@ internal sealed class FileSystem : IFileSystem {
         // pool hop for every file and dominated async enumeration cost.
         await Task.Yield();
 
-        var attempts = GetMaxAttempts(errorRecovery);
-        var yielded = 0;
-        var state = new EnumerationState();
-
-        try {
-            while(state.Attempt < attempts) {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var res = TryMoveNext(directory, state, ignoreInaccessible, errorRecovery, attempts, out var entry);
-                if(res == EnumerationResult.Break) {
-                    yield break;
-                }
-
-                if(res == EnumerationResult.Continue) {
-                    state.Skip = yielded;
-                    continue;
-                }
-
-                if(entry.IsDirectory && !TryEnsureAccessible(entry.FullPath, ignoreInaccessible, errorRecovery)) {
-                    continue;
-                }
-
-                yielded++;
-                yield return entry;
-            }
-        }
-        finally {
-            state.Enumerator?.Dispose();
+        await foreach(var entry in GuardedEnumeration.EnumerateWithRetryAsync(
+                           FileSystemGuards.GetMaxAttempts(errorRecovery),
+                           () => CreateEnumerator(directory),
+                           static enumerator => enumerator.MoveNext(),
+                           enumerator => enumerator.Current.IsDirectory && !TryEnsureAccessible(enumerator.Current.FullPath, ignoreInaccessible, errorRecovery) ? null : enumerator.Current,
+                           ignoreInaccessible,
+                           errorRecovery,
+                           cancellationToken).ConfigureAwait(false).WithCancellation(cancellationToken)) {
+            yield return entry;
         }
     }
 
@@ -154,76 +111,6 @@ internal sealed class FileSystem : IFileSystem {
 
     /// <inheritdoc/>
     public string GetFullPath(string path, string basePath) => Path.GetFullPath(path, basePath);
-
-    private static int GetMaxAttempts(FileQueryErrorRecoveryOptions errorRecovery) {
-        if(errorRecovery.Action is not FileQueryErrorAction.Retry) {
-            return 1;
-        }
-
-        // MaxRetryAttempts is user-supplied and may be int.MaxValue. Clamp the
-        // inclusive attempt count instead of overflowing to a negative value,
-        // which would silently enumerate nothing.
-        return errorRecovery.MaxRetryAttempts == int.MaxValue
-            ? int.MaxValue
-            : errorRecovery.MaxRetryAttempts + 1;
-    }
-
-    private enum EnumerationResult { Success = 0, Break = 1, Continue = 2 }
-
-    private sealed class EnumerationState {
-        public IEnumerator<FileSystemEntry>? Enumerator;
-        public int Attempt;
-        public int Skip;
-    }
-
-    private static EnumerationResult TryMoveNext(
-        string directory,
-        EnumerationState state,
-        bool ignoreInaccessible,
-        FileQueryErrorRecoveryOptions errorRecovery,
-        int attempts,
-        out FileSystemEntry entry
-    ) {
-        entry = default;
-        try {
-            if(state.Enumerator is null) {
-                state.Enumerator = CreateEnumerator(directory);
-
-                while(state.Skip > 0) {
-                    if(!state.Enumerator.MoveNext()) {
-                        state.Enumerator.Dispose();
-                        state.Enumerator = null;
-                        return EnumerationResult.Break;
-                    }
-
-                    state.Skip--;
-                }
-            }
-
-            if(state.Enumerator.MoveNext()) {
-                entry = state.Enumerator.Current;
-                return EnumerationResult.Success;
-            }
-
-            state.Enumerator.Dispose();
-            return EnumerationResult.Break;
-        }
-        catch(Exception ex) when(FileSystemGuards.IsRecoverable(ex)) {
-            state.Enumerator?.Dispose();
-            state.Enumerator = null;
-
-            if(FileSystemGuards.ShouldSkip(ignoreInaccessible, errorRecovery, state.Attempt, attempts)) {
-                return EnumerationResult.Break;
-            }
-
-            if(errorRecovery.Action is FileQueryErrorAction.Retry && state.Attempt < attempts - 1) {
-                state.Attempt++;
-                return EnumerationResult.Continue;
-            }
-
-            throw;
-        }
-    }
 
     /// <summary>
     /// Creates an enumerator over the specified directory whose entries carry the
@@ -275,7 +162,7 @@ internal sealed class FileSystem : IFileSystem {
         bool ignoreInaccessible,
         FileQueryErrorRecoveryOptions errorRecovery
     ) {
-        var attempts = GetMaxAttempts(errorRecovery);
+        var attempts = FileSystemGuards.GetMaxAttempts(errorRecovery);
 
         for(var attempt = 0; attempt < attempts; attempt++) {
             try {

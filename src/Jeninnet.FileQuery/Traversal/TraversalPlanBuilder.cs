@@ -1,8 +1,7 @@
 ﻿//
 // Copyright (c) Jeninnet.
 // Part of the Jeninnet Platform.
-// Platform Repository: https://github.com/TarekNajem04/Jeninnet.Platform/ [PENDING]
-// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery [LIVE]
+// Solution Repository: https://github.com/TarekNajem04/Jeninnet.FileQuery
 // Licensed under the MIT License.
 //
 using System.Collections.Immutable;
@@ -14,7 +13,12 @@ namespace Jeninnet.FileQuery.Traversal;
 /// Builds a <see cref="TraversalPlan"/> from a <see cref="FileQuery"/> descriptor.
 /// </summary>
 /// <param name="fileSystem">The file system abstraction.</param>
-internal sealed class TraversalPlanBuilder(IFileSystem fileSystem) : ITraversalPlanBuilder {
+/// <param name="pipeline">
+/// The pattern compilation pipeline to use, or <see langword="null"/> for the shared default
+/// pipeline (the non-DI path). When supplied (the DI path), compilation runs through exactly
+/// this instance.
+/// </param>
+internal sealed class TraversalPlanBuilder(IFileSystem fileSystem, PatternPipeline? pipeline = null) : ITraversalPlanBuilder {
     /// <inheritdoc/>
     public TraversalPlan Build(FileQuery query, IProgress<FileQueryProgress>? progress = null) {
         Validate(query);
@@ -45,7 +49,8 @@ internal sealed class TraversalPlanBuilder(IFileSystem fileSystem) : ITraversalP
             options.Traversal.Strategy,
             options.Traversal.SymlinkPolicy,
             options.Traversal.UseAsync,
-            options.ErrorRecovery
+            options.ErrorRecovery,
+            options.Limits
         );
 
         // ===== Matching configuration =====
@@ -64,7 +69,7 @@ internal sealed class TraversalPlanBuilder(IFileSystem fileSystem) : ITraversalP
         );
 
         // ===== Pattern compilation =====
-        var compiled = CompiledPatternSetFactory.Create(matchingConfig);
+        var compiled = CompiledPatternSetFactory.Create(matchingConfig, pipeline);
         var hasPatterns = typedPatterns.Any(static pair => !pair.Value.IsEmpty);
         var matcher = PathMatcherFactory.Create(
             options.PatternMatchingMode,
