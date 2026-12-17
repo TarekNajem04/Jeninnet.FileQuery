@@ -157,15 +157,7 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
             return;
         }
 
-        foreach(var argument in invocation.ArgumentList.Arguments) {
-            foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
-                var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
-
-                if(IsUnsafeFollowSymbol(symbol)) {
-                    context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
-                }
-            }
-        }
+        ReportFollowReferences(context, invocation.ArgumentList.Arguments, includeBareIdentifiers: false);
     }
 
     /// <summary>
@@ -184,19 +176,51 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
 
         // Creations already covered by the invocation check (WithTraversal/WithSymlinkPolicy
         // arguments) are reported there; avoid duplicate diagnostics for the same reference.
-        if(creation.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>()
-            .Any(invocation => context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol invoked
-                && IsSymlinkPolicyMethod(invoked))) {
+        if(IsCoveredByInvocationCheck(context, creation)) {
             return;
         }
 
-        foreach(var argument in creation.ArgumentList.Arguments) {
-            foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
-                var memberSymbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+        ReportFollowReferences(context, creation.ArgumentList.Arguments, includeBareIdentifiers: true);
+    }
 
-                if(IsUnsafeFollowSymbol(memberSymbol)) {
+    /// <summary>
+    /// Determines whether an options construction already flows through a builder call that
+    /// accepts a symlink policy (<c>WithTraversal</c>/<c>WithSymlinkPolicy</c>).
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="creation">The object creation being analyzed.</param>
+    /// <returns><see langword="true"/> when the invocation check covers this creation.</returns>
+    private static bool IsCoveredByInvocationCheck(
+        SyntaxNodeAnalysisContext context,
+        Microsoft.CodeAnalysis.CSharp.Syntax.BaseObjectCreationExpressionSyntax creation
+    ) =>
+        creation.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>()
+            .Any(invocation => context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is IMethodSymbol invoked
+                && IsSymlinkPolicyMethod(invoked));
+
+    /// <summary>
+    /// Reports every direct <c>SymlinkPolicy.Follow</c> reference inside the given arguments,
+    /// optionally including bare <c>Follow</c> identifiers from <c>using static</c> imports.
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="arguments">The argument list to scan.</param>
+    /// <param name="includeBareIdentifiers">Whether bare identifiers count as references.</param>
+    private static void ReportFollowReferences(
+        SyntaxNodeAnalysisContext context,
+        Microsoft.CodeAnalysis.SeparatedSyntaxList<Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax> arguments,
+        bool includeBareIdentifiers
+    ) {
+        foreach(var argument in arguments) {
+            foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
+                var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+
+                if(IsUnsafeFollowSymbol(symbol)) {
                     context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
                 }
+            }
+
+            if(!includeBareIdentifiers) {
+                continue;
             }
 
             foreach(var identifier in argument.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()) {

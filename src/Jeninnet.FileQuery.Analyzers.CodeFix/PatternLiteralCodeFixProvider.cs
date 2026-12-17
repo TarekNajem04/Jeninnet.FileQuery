@@ -49,55 +49,70 @@ public sealed class PatternLiteralCodeFixProvider : CodeFixProvider {
 
         foreach(var diagnostic in context.Diagnostics) {
             if(string.Equals(diagnostic.Id, UNSAFE_SYMLINK_DIAGNOSTIC_ID, StringComparison.Ordinal)) {
-                var diagnosticNode = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-
-                if(diagnosticNode is MemberAccessExpressionSyntax memberAccess) {
-                    context.RegisterCodeFix(
-                        CodeAction.Create(
-                            "Use FollowWithCycleDetection",
-                            cancellationToken => ApplySymlinkFixAsync(context.Document, memberAccess, cancellationToken),
-                            equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
-                        diagnostic);
-                } else if(diagnosticNode is IdentifierNameSyntax identifier) {
-                    context.RegisterCodeFix(
-                        CodeAction.Create(
-                            "Use FollowWithCycleDetection",
-                            cancellationToken => ApplyIdentifierFixAsync(context.Document, identifier, cancellationToken),
-                            equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
-                        diagnostic);
-                }
-
-                continue;
+                RegisterUnsafeSymlinkFix(context, root, diagnostic);
+            } else {
+                RegisterPatternLiteralFix(context, root, diagnostic);
             }
+        }
+    }
 
-            if(!diagnostic.Properties.TryGetValue(MALFORMATION_PROPERTY, out var kind) || kind is null) {
-                continue;
-            }
+    /// <summary>
+    /// Registers the <c>FollowWithCycleDetection</c> rewrite for a JNQ1002 diagnostic, whether
+    /// the unsafe reference is a member access or a bare using-static identifier.
+    /// </summary>
+    /// <param name="context">The code-fix context.</param>
+    /// <param name="root">The document syntax root.</param>
+    /// <param name="diagnostic">The JNQ1002 diagnostic.</param>
+    private static void RegisterUnsafeSymlinkFix(CodeFixContext context, SyntaxNode root, Diagnostic diagnostic) {
+        var diagnosticNode = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
 
-            var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-            var literal = node.FirstAncestorOrSelf<LiteralExpressionSyntax>();
-
-            if(literal?.IsKind(SyntaxKind.InterpolatedStringExpression) != false || IsRawString(literal)) {
-                continue;
-            }
-
-            var suffix = GetSuffix(kind);
-
-            if(suffix is null) {
-                continue;
-            }
-
-            if(literal.Token.ValueText.EndsWith("[", StringComparison.Ordinal)) {
-                continue;
-            }
-
+        if(diagnosticNode is MemberAccessExpressionSyntax memberAccess) {
             context.RegisterCodeFix(
                 CodeAction.Create(
-                    GetTitle(kind),
-                    cancellationToken => ApplyFixAsync(context.Document, literal, suffix, cancellationToken),
-                    equivalenceKey: $"{DIAGNOSTIC_ID}:{kind}"),
+                    "Use FollowWithCycleDetection",
+                    cancellationToken => ApplySymlinkFixAsync(context.Document, memberAccess, cancellationToken),
+                    equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
+                diagnostic);
+        } else if(diagnosticNode is IdentifierNameSyntax identifier) {
+            context.RegisterCodeFix(
+                CodeAction.Create(
+                    "Use FollowWithCycleDetection",
+                    cancellationToken => ApplyIdentifierFixAsync(context.Document, identifier, cancellationToken),
+                    equivalenceKey: $"{UNSAFE_SYMLINK_DIAGNOSTIC_ID}:FollowWithCycleDetection"),
                 diagnostic);
         }
+    }
+
+    /// <summary>
+    /// Registers the closing-bracket fix for a JNQ1001 diagnostic when its malformation has one.
+    /// </summary>
+    /// <param name="context">The code-fix context.</param>
+    /// <param name="root">The document syntax root.</param>
+    /// <param name="diagnostic">The JNQ1001 diagnostic.</param>
+    private static void RegisterPatternLiteralFix(CodeFixContext context, SyntaxNode root, Diagnostic diagnostic) {
+        if(!diagnostic.Properties.TryGetValue(MALFORMATION_PROPERTY, out var kind) || kind is null) {
+            return;
+        }
+
+        var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+        var literal = node.FirstAncestorOrSelf<LiteralExpressionSyntax>();
+
+        if(literal?.IsKind(SyntaxKind.InterpolatedStringExpression) != false || IsRawString(literal)) {
+            return;
+        }
+
+        var suffix = GetSuffix(kind);
+
+        if(suffix is null || literal.Token.ValueText.EndsWith("[", StringComparison.Ordinal)) {
+            return;
+        }
+
+        context.RegisterCodeFix(
+            CodeAction.Create(
+                GetTitle(kind),
+                cancellationToken => ApplyFixAsync(context.Document, literal, suffix, cancellationToken),
+                equivalenceKey: $"{DIAGNOSTIC_ID}:{kind}"),
+            diagnostic);
     }
 
     /// <summary>

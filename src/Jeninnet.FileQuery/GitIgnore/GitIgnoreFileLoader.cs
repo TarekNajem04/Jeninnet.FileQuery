@@ -637,7 +637,6 @@ internal static class GitIgnoreFileLoader {
     ) {
         var prefixSegments = relativeRoot.Split('/');
         var ruleSegments = rule.ContentWithoutTrailingSlash.Split('/');
-        var directoryOnly = rule.Content.Length != rule.ContentWithoutTrailingSlash.Length;
         var prefixIndex = 0;
         var ruleIndex = 0;
 
@@ -653,20 +652,10 @@ internal static class GitIgnoreFileLoader {
             if(string.Equals(segment, "**", StringComparison.Ordinal)) {
                 // ** absorbs the remaining prefix; the remainder (starting with **)
                 // keeps its any-depth meaning below the query root.
-                var remainder = string.Join("/", ruleSegments[ruleIndex..]);
-
-                if(directoryOnly) {
-                    remainder += "/";
-                }
-
-                return rule.Negated ? $"!{remainder}" : remainder;
+                return JoinRemainder(rule, ruleSegments, ruleIndex, anchored: false);
             }
 
-            if(IsWildcardSegment(segment)) {
-                if(!MatchesSegmentPattern(segment, prefixSegments[prefixIndex], comparison)) {
-                    return null;
-                }
-            } else if(!string.Equals(segment, prefixSegments[prefixIndex], comparison)) {
+            if(!SegmentMatchesPrefix(segment, prefixSegments[prefixIndex], comparison)) {
                 return null;
             }
 
@@ -679,13 +668,43 @@ internal static class GitIgnoreFileLoader {
             return rule.Negated ? "!/**" : "/**";
         }
 
-        var rest = string.Join("/", ruleSegments[ruleIndex..]);
+        return JoinRemainder(rule, ruleSegments, ruleIndex, anchored: true);
+    }
 
-        if(directoryOnly) {
-            rest += "/";
+    /// <summary>
+    /// Determines whether a rule segment matches the corresponding query-root prefix segment,
+    /// through wildcard matching for wildcard segments and literal equality otherwise.
+    /// </summary>
+    /// <param name="segment">The rule segment.</param>
+    /// <param name="prefixSegment">The query-root prefix segment.</param>
+    /// <param name="comparison">The path comparison mode.</param>
+    /// <returns><see langword="true"/> when the segment matches the prefix segment.</returns>
+    private static bool SegmentMatchesPrefix(string segment, string prefixSegment, StringComparison comparison) =>
+        IsWildcardSegment(segment)
+            ? MatchesSegmentPattern(segment, prefixSegment, comparison)
+            : string.Equals(segment, prefixSegment, comparison);
+
+    /// <summary>
+    /// Joins the unconsumed rule segments back into a rule, restoring negation, the
+    /// directory-only marker, and the leading slash for anchored remainders.
+    /// </summary>
+    /// <param name="rule">The parsed rule.</param>
+    /// <param name="ruleSegments">The rule segments.</param>
+    /// <param name="fromIndex">The first unconsumed segment index.</param>
+    /// <param name="anchored">Whether the remainder is anchored at the query root (leading slash).</param>
+    /// <returns>The rebased rule.</returns>
+    private static string JoinRemainder(RepositoryRule rule, string[] ruleSegments, int fromIndex, bool anchored) {
+        var remainder = string.Join("/", ruleSegments[fromIndex..]);
+
+        if(rule.Content.Length != rule.ContentWithoutTrailingSlash.Length) {
+            remainder += "/";
         }
 
-        return rule.Negated ? $"!/{rest}" : $"/{rest}";
+        if(anchored) {
+            remainder = $"/{remainder}";
+        }
+
+        return rule.Negated ? $"!{remainder}" : remainder;
     }
 
     /// <summary>

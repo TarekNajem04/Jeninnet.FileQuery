@@ -332,60 +332,109 @@ internal static class DoctorCommand {
     /// <param name="stats">The running unreadable/invalid tallies.</param>
     /// <returns>A short human-readable description.</returns>
     private static string DescribeNested(QueryRequest query, IgnoreFileStats stats) {
-        var root = query.Root;
-        var entryCap = query.Limits?.MaxEntries ?? 100_000;
-        var nested = 0;
-        var visited = 0;
-        var pending = new Stack<string>();
-        pending.Push(root);
+        var state = new NestedScanState(query.Root, query.Limits?.MaxEntries ?? 100_000, stats);
 
-        while(pending.Count > 0) {
-            var directory = pending.Pop();
-            string[] entries;
+        while(state.Pending.Count > 0) {
+            var directory = state.Pending.Pop();
 
-            try {
-                entries = Directory.GetFileSystemEntries(directory);
-            }
-            catch(IOException) {
-                if(string.Equals(directory, root, StringComparison.Ordinal)) {
-                    return "unreadable";
-                }
-
-                continue;
-            }
-            catch(UnauthorizedAccessException) {
-                if(string.Equals(directory, root, StringComparison.Ordinal)) {
+            if(!TryReadDirectoryEntries(directory, out var entries)) {
+                if(string.Equals(directory, state.Root, StringComparison.Ordinal)) {
                     return "unreadable";
                 }
 
                 continue;
             }
 
-            foreach(var entry in entries) {
-                if(++visited > entryCap) {
-                    return $"scan capped at {entryCap} entries (budget)";
+            var capped = ProcessNestedEntries(entries, directory, state);
+
+            if(capped is not null) {
+                return capped;
+            }
+        }
+
+        return state.Nested == 1 ? "1 file" : $"{state.Nested} files";
+    }
+
+    /// <summary>
+    /// Reads one directory's entries, reporting failure without throwing.
+    /// </summary>
+    /// <param name="directory">The directory to enumerate.</param>
+    /// <param name="entries">The entries when read succeeds; otherwise an empty array.</param>
+    /// <returns><see langword="true"/> when the directory was read.</returns>
+    private static bool TryReadDirectoryEntries(string directory, out string[] entries) {
+        try {
+            entries = Directory.GetFileSystemEntries(directory);
+            return true;
+        }
+        catch(IOException) {
+            entries = [];
+            return false;
+        }
+        catch(UnauthorizedAccessException) {
+            entries = [];
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Processes one directory's entries during the nested scan, queuing subdirectories,
+    /// tallying nested ignore files, and stopping at either reporting cap.
+    /// </summary>
+    /// <param name="entries">The directory entries.</param>
+    /// <param name="directory">The directory being processed.</param>
+    /// <param name="state">The scan state.</param>
+    /// <returns>The cap description when a cap trips; otherwise <see langword="null"/>.</returns>
+    private static string? ProcessNestedEntries(string[] entries, string directory, NestedScanState state) {
+        foreach(var entry in entries) {
+            if(++state.Visited > state.EntryCap) {
+                return $"scan capped at {state.EntryCap} entries (budget)";
+            }
+
+            if(Directory.Exists(entry)) {
+                if(string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                    // A directory where an ignore file belongs: the loader skips it silently.
+                    state.Stats.Unreadable++;
+                } else if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
+                    state.Pending.Push(entry);
                 }
+            } else if(!string.Equals(directory, state.Root, StringComparison.Ordinal)
+                && string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
+                state.Nested++;
+                _ = DescribeRuleFile(entry, state.Stats, countInvalid: true);
 
-                if(Directory.Exists(entry)) {
-                    if(string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
-                        // A directory where an ignore file belongs: the loader skips it silently.
-                        stats.Unreadable++;
-                    } else if(!string.Equals(Path.GetFileName(entry), ".git", StringComparison.OrdinalIgnoreCase)) {
-                        pending.Push(entry);
-                    }
-                } else if(!string.Equals(directory, root, StringComparison.Ordinal)
-                    && string.Equals(Path.GetFileName(entry), ".gitignore", StringComparison.OrdinalIgnoreCase)) {
-                    nested++;
-                    _ = DescribeRuleFile(entry, stats, countInvalid: true);
-
-                    if(nested > MAX_NESTED_SCAN) {
-                        return $"more than {MAX_NESTED_SCAN} (scan capped)";
-                    }
+                if(state.Nested > MAX_NESTED_SCAN) {
+                    return $"more than {MAX_NESTED_SCAN} (scan capped)";
                 }
             }
         }
 
-        return nested == 1 ? "1 file" : $"{nested} files";
+        return null;
+    }
+
+    /// <summary>
+    /// Mutable state for the budget-bounded nested ignore-file scan.
+    /// </summary>
+    /// <param name="root">The scan root.</param>
+    /// <param name="entryCap">The maximum entries to visit before capping.</param>
+    /// <param name="stats">The shared unreadable/invalid tallies.</param>
+    private sealed class NestedScanState(string root, long entryCap, IgnoreFileStats stats) {
+        /// <summary>Gets the scan root.</summary>
+        public string Root { get; } = root;
+
+        /// <summary>Gets the entry cap.</summary>
+        public long EntryCap { get; } = entryCap;
+
+        /// <summary>Gets the shared tallies.</summary>
+        public IgnoreFileStats Stats { get; } = stats;
+
+        /// <summary>Gets the pending directories.</summary>
+        public Stack<string> Pending { get; } = new([root]);
+
+        /// <summary>Gets or sets the nested ignore files found.</summary>
+        public int Nested { get; set; }
+
+        /// <summary>Gets or sets the entries visited.</summary>
+        public long Visited { get; set; }
     }
 
     /// <summary>
@@ -505,32 +554,9 @@ internal static class DoctorCommand {
                     continue;
                 }
 
-                if(!inCore) {
-                    continue;
+                if(TryReadExcludesValue(line, inCore, out var value)) {
+                    return value;
                 }
-
-                var separator = line.IndexOf('=');
-
-                if(separator <= 0) {
-                    continue;
-                }
-
-                if(!string.Equals(line[..separator].Trim(), "excludesFile", StringComparison.OrdinalIgnoreCase)) {
-                    continue;
-                }
-
-                var value = line[(separator + 1)..].Trim();
-
-                if(value.Length >= 2 && value[0] == '"' && value[^1] == '"') {
-                    value = value[1..^1];
-                }
-
-                if(value.StartsWith("~/", StringComparison.Ordinal) || value.StartsWith("~\\", StringComparison.Ordinal)) {
-                    var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    value = Path.Combine(profile, value[2..]);
-                }
-
-                return value.Length == 0 ? null : value;
             }
         }
         catch(IOException) {
@@ -541,6 +567,49 @@ internal static class DoctorCommand {
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Reads the <c>excludesFile</c> value from one config line inside the <c>[core]</c> section.
+    /// </summary>
+    /// <param name="line">The trimmed config line.</param>
+    /// <param name="inCore">Whether the line is inside the <c>[core]</c> section.</param>
+    /// <param name="value">The expanded configured path when found; otherwise <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the line carries the setting.</returns>
+    private static bool TryReadExcludesValue(string line, bool inCore, out string? value) {
+        value = null;
+
+        if(!inCore) {
+            return false;
+        }
+
+        var separator = line.IndexOf('=');
+
+        if(separator <= 0 || !string.Equals(line[..separator].Trim(), "excludesFile", StringComparison.OrdinalIgnoreCase)) {
+            return false;
+        }
+
+        var expanded = ExpandConfigValue(line[(separator + 1)..].Trim());
+        value = expanded.Length == 0 ? null : expanded;
+        return true;
+    }
+
+    /// <summary>
+    /// Unquotes a config value and expands a leading <c>~/</c> against the user profile.
+    /// </summary>
+    /// <param name="value">The raw config value.</param>
+    /// <returns>The unquoted, expanded value.</returns>
+    private static string ExpandConfigValue(string value) {
+        if(value.Length >= 2 && value[0] == '"' && value[^1] == '"') {
+            value = value[1..^1];
+        }
+
+        if(value.StartsWith("~/", StringComparison.Ordinal) || value.StartsWith("~\\", StringComparison.Ordinal)) {
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            value = Path.Combine(profile, value[2..]);
+        }
+
+        return value;
     }
 
     /// <summary>

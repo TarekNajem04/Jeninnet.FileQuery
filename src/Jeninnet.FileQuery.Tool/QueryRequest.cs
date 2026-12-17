@@ -98,29 +98,20 @@ internal sealed record QueryRequest(
         request = null;
         error = null;
 
-        if(!TryReadProfile(parseResult, options, out var profile, out error)) {
+        if(!TryReadCoreOptions(parseResult, options, out var core, out error)) {
             return false;
         }
 
-        if(!TryReadDialect(parseResult, options, profile, out var dialect, out error)) {
-            return false;
-        }
-
-        if(!TryReadSymlinkPolicy(parseResult, options, profile, out var symlinkPolicy, out error)) {
-            return false;
-        }
-
-        if(!TryReadTraversal(parseResult, options, profile, out var noRecursive, out var depth, out error)) {
-            return false;
-        }
-
-        if(!TryReadChangeBaseline(parseResult, options, profile, out var changedSince, out var changedSinceDate, out error)) {
-            return false;
-        }
-
-        if(!TryReadOutputModes(parseResult, options, profile, out var explain, out var jsonOutput, out error)) {
-            return false;
-        }
+        var coreOptions = core!;
+        var profile = coreOptions.Profile;
+        var dialect = coreOptions.Dialect;
+        var symlinkPolicy = coreOptions.SymlinkPolicy;
+        var noRecursive = coreOptions.NoRecursive;
+        var depth = coreOptions.Depth;
+        var changedSince = coreOptions.ChangedSince;
+        var changedSinceDate = coreOptions.ChangedSinceDate;
+        var explain = coreOptions.Explain;
+        var jsonOutput = coreOptions.JsonOutput;
 
         if(!TryReadIgnoreOptions(
             parseResult,
@@ -202,6 +193,75 @@ internal sealed record QueryRequest(
             Limits: limits
         );
 
+        return true;
+    }
+
+    /// <summary>
+    /// The core option group read first by <see cref="TryCreate"/>: profile, dialect,
+    /// symlink policy, traversal bounds, change baseline, and output modes.
+    /// </summary>
+    /// <param name="Profile">The loaded profile, when any.</param>
+    /// <param name="Dialect">The forced dialect, when any.</param>
+    /// <param name="SymlinkPolicy">The resolved symlink policy.</param>
+    /// <param name="NoRecursive">Whether recursion is disabled.</param>
+    /// <param name="Depth">The maximum depth, when supplied.</param>
+    /// <param name="ChangedSince">The change-baseline revision, when any.</param>
+    /// <param name="ChangedSinceDate">The change-baseline timestamp, when any.</param>
+    /// <param name="Explain">Whether explain output is enabled.</param>
+    /// <param name="JsonOutput">Whether JSON output is enabled.</param>
+    private sealed record CoreOptions(
+        QueryProfile? Profile,
+        Dialect? Dialect,
+        SymlinkPolicy SymlinkPolicy,
+        bool NoRecursive,
+        int? Depth,
+        string? ChangedSince,
+        DateTimeOffset? ChangedSinceDate,
+        bool Explain,
+        bool JsonOutput
+    );
+
+    /// <summary>
+    /// Reads the core option group in validation order.
+    /// </summary>
+    /// <param name="parseResult">The parsed command line.</param>
+    /// <param name="options">The tool option definitions.</param>
+    /// <param name="core">The composed core options when validation succeeds.</param>
+    /// <param name="error">The validation message when it fails; otherwise <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when every core option is valid; otherwise <see langword="false"/>.</returns>
+    private static bool TryReadCoreOptions(
+        ParseResult parseResult,
+        ToolOptions options,
+        out CoreOptions? core,
+        out string? error
+    ) {
+        core = null;
+
+        if(!TryReadProfile(parseResult, options, out var profile, out error)) {
+            return false;
+        }
+
+        if(!TryReadDialect(parseResult, options, profile, out var dialect, out error)) {
+            return false;
+        }
+
+        if(!TryReadSymlinkPolicy(parseResult, options, profile, out var symlinkPolicy, out error)) {
+            return false;
+        }
+
+        if(!TryReadTraversal(parseResult, options, profile, out var noRecursive, out var depth, out error)) {
+            return false;
+        }
+
+        if(!TryReadChangeBaseline(parseResult, options, profile, out var changedSince, out var changedSinceDate, out error)) {
+            return false;
+        }
+
+        if(!TryReadOutputModes(parseResult, options, profile, out var explain, out var jsonOutput, out error)) {
+            return false;
+        }
+
+        core = new CoreOptions(profile, dialect, symlinkPolicy, noRecursive, depth, changedSince, changedSinceDate, explain, jsonOutput);
         return true;
     }
 
@@ -676,42 +736,13 @@ internal sealed record QueryRequest(
             profile?.CopyPolicy is not null;
         var policyValue = EffectiveText(parseResult, options.CopyPolicy, profile?.CopyPolicy);
 
-        if(debounceMs <= 0) {
-            error = "--watch-debounce-ms must be greater than zero.";
-            return false;
-        }
-
-        if(debounceExplicit && !watch) {
-            error = "--watch-debounce-ms requires --watch.";
-            return false;
-        }
-
-        if(policyExplicit && string.IsNullOrWhiteSpace(copyToValue)) {
-            error = "--copy-policy requires --copy-to.";
-            return false;
-        }
-
-        if(preserveTimestamps && string.IsNullOrWhiteSpace(copyToValue)) {
-            error = "--preserve-timestamps requires --copy-to.";
-            return false;
-        }
-
         var countOnly = EffectiveFlag(parseResult, options.Count, profile?.Count);
         var nullSeparated = EffectiveFlag(parseResult, options.NullSeparated, profile?.NullSeparated);
         var oneShotOutput = countOnly || nullSeparated || explain || jsonOutput;
 
-        if(watch && copyToValue is not null) {
-            error = "--watch cannot be combined with --copy-to.";
-            return false;
-        }
+        error = GetWatchCopyConflict(watch, debounceMs, debounceExplicit, policyExplicit, preserveTimestamps, copyToValue, oneShotOutput);
 
-        if(watch && oneShotOutput) {
-            error = "--watch cannot be combined with --count, --null, --json, or --explain.";
-            return false;
-        }
-
-        if(copyToValue is not null && oneShotOutput) {
-            error = "--copy-to cannot be combined with --count, --null, --json, or --explain.";
+        if(error is not null) {
             return false;
         }
 
@@ -730,6 +761,55 @@ internal sealed record QueryRequest(
 
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// Validates watch/copy option combinations and their conflicts with one-shot output modes.
+    /// </summary>
+    /// <param name="watch">Whether watch mode is enabled.</param>
+    /// <param name="debounceMs">The resolved debounce interval in milliseconds.</param>
+    /// <param name="debounceExplicit">Whether a debounce value was supplied explicitly.</param>
+    /// <param name="policyExplicit">Whether a copy policy was supplied explicitly.</param>
+    /// <param name="preserveTimestamps">Whether timestamp preservation is enabled.</param>
+    /// <param name="copyToValue">The raw export destination, when any.</param>
+    /// <param name="oneShotOutput">Whether any one-shot output mode is enabled.</param>
+    /// <returns>The validation error, or <see langword="null"/> when the combination is valid.</returns>
+    private static string? GetWatchCopyConflict(
+        bool watch,
+        int debounceMs,
+        bool debounceExplicit,
+        bool policyExplicit,
+        bool preserveTimestamps,
+        string? copyToValue,
+        bool oneShotOutput
+    ) {
+        if(debounceMs <= 0) {
+            return "--watch-debounce-ms must be greater than zero.";
+        }
+
+        if(debounceExplicit && !watch) {
+            return "--watch-debounce-ms requires --watch.";
+        }
+
+        if(policyExplicit && string.IsNullOrWhiteSpace(copyToValue)) {
+            return "--copy-policy requires --copy-to.";
+        }
+
+        if(preserveTimestamps && string.IsNullOrWhiteSpace(copyToValue)) {
+            return "--preserve-timestamps requires --copy-to.";
+        }
+
+        if(watch && copyToValue is not null) {
+            return "--watch cannot be combined with --copy-to.";
+        }
+
+        if(watch && oneShotOutput) {
+            return "--watch cannot be combined with --count, --null, --json, or --explain.";
+        }
+
+        return copyToValue is not null && oneShotOutput
+            ? "--copy-to cannot be combined with --count, --null, --json, or --explain."
+            : null;
     }
 
     /// <summary>

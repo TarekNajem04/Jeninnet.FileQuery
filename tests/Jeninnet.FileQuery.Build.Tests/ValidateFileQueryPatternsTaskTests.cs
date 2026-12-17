@@ -97,7 +97,7 @@ public sealed class ValidateFileQueryPatternsTaskTests {
         var engine = new MockBuildEngine();
         var task = new ValidateFileQueryPatternsTask {
             BuildEngine = engine,
-            Patterns = [new TaskItem("src/[abc"), new TaskItem("a\\")]
+            Patterns = [new TaskItem("src/[abc"), new TaskItem("{a,b")]
         };
 
         task.Execute().Should().BeFalse();

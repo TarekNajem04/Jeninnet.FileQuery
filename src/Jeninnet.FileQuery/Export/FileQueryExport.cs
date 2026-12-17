@@ -237,10 +237,7 @@ public static class FileQueryExport {
             Directory.CreateDirectory(destination);
         }
 
-        long files = 0;
-        long bytes = 0;
-        long directories = 0;
-        var stamps = new List<DirectoryStamp>();
+        var state = new CopyRunState();
 
         foreach(var operation in plan) {
             cancellationToken.ThrowIfCancellationRequested();
@@ -248,13 +245,8 @@ public static class FileQueryExport {
             var target = Path.Combine(destination, operation.RelativePath);
 
             if(operation.IsDirectory) {
-                if(HandleExistingDirectory(target, options.Policy, options.DryRun)) {
-                    directories++;
-                    if(options.PreserveTimestamps && !options.DryRun) {
-                        stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
-                    }
-
-                    Report(progress, files, bytes, directories, operation.RelativePath);
+                if(ProcessDirectoryOperation(state, operation, target, options)) {
+                    Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
                 }
 
                 continue;
@@ -263,19 +255,14 @@ public static class FileQueryExport {
             var outcome = CopyFile(operation.Source, target, options, cancellationToken);
 
             if(outcome is not null) {
-                files++;
-                bytes += outcome.Value;
-                if(options.PreserveTimestamps && !options.DryRun) {
-                    RecordAncestorStamps(stamps, operation.SourceRoot, destination, operation.RelativePath);
-                }
-
-                Report(progress, files, bytes, directories, operation.RelativePath);
+                RecordCopiedFile(state, operation, destination, options, outcome.Value);
+                Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
             }
         }
 
-        ApplyDirectoryStamps(stamps);
+        ApplyDirectoryStamps(state.Stamps);
 
-        return new FileQueryCopyResult(files, bytes, directories, options.DryRun);
+        return new FileQueryCopyResult(state.Files, state.Bytes, state.Directories, options.DryRun);
     }
 
     /// <summary>
@@ -302,10 +289,7 @@ public static class FileQueryExport {
             Directory.CreateDirectory(destination);
         }
 
-        long files = 0;
-        long bytes = 0;
-        long directories = 0;
-        var stamps = new List<DirectoryStamp>();
+        var state = new CopyRunState();
 
         foreach(var operation in plan) {
             cancellationToken.ThrowIfCancellationRequested();
@@ -313,13 +297,8 @@ public static class FileQueryExport {
             var target = Path.Combine(destination, operation.RelativePath);
 
             if(operation.IsDirectory) {
-                if(HandleExistingDirectory(target, options.Policy, options.DryRun)) {
-                    directories++;
-                    if(options.PreserveTimestamps && !options.DryRun) {
-                        stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
-                    }
-
-                    Report(progress, files, bytes, directories, operation.RelativePath);
+                if(ProcessDirectoryOperation(state, operation, target, options)) {
+                    Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
                 }
 
                 continue;
@@ -328,19 +307,70 @@ public static class FileQueryExport {
             var outcome = await CopyFileAsync(operation.Source, target, options, cancellationToken).ConfigureAwait(false);
 
             if(outcome is not null) {
-                files++;
-                bytes += outcome.Value;
-                if(options.PreserveTimestamps && !options.DryRun) {
-                    RecordAncestorStamps(stamps, operation.SourceRoot, destination, operation.RelativePath);
-                }
-
-                Report(progress, files, bytes, directories, operation.RelativePath);
+                RecordCopiedFile(state, operation, destination, options, outcome.Value);
+                Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
             }
         }
 
-        ApplyDirectoryStamps(stamps);
+        ApplyDirectoryStamps(state.Stamps);
 
-        return new FileQueryCopyResult(files, bytes, directories, options.DryRun);
+        return new FileQueryCopyResult(state.Files, state.Bytes, state.Directories, options.DryRun);
+    }
+
+    /// <summary>
+    /// Handles one directory operation, counting it and queuing its timestamp stamp when counted.
+    /// </summary>
+    /// <param name="state">The run state.</param>
+    /// <param name="operation">The directory operation.</param>
+    /// <param name="target">The absolute destination directory.</param>
+    /// <param name="options">The copy options.</param>
+    /// <returns><see langword="true"/> when the directory was counted.</returns>
+    private static bool ProcessDirectoryOperation(CopyRunState state, CopyOperation operation, string target, FileQueryCopyOptions options) {
+        if(!HandleExistingDirectory(target, options.Policy, options.DryRun)) {
+            return false;
+        }
+
+        state.Directories++;
+
+        if(options.PreserveTimestamps && !options.DryRun) {
+            state.Stamps.Add(new DirectoryStamp(operation.Source, target, operation.RelativePath));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Counts one copied file and queues ancestor directory stamps when timestamps are preserved.
+    /// </summary>
+    /// <param name="state">The run state.</param>
+    /// <param name="operation">The file operation.</param>
+    /// <param name="destination">The absolute destination directory.</param>
+    /// <param name="options">The copy options.</param>
+    /// <param name="bytesWritten">The bytes written for the file.</param>
+    private static void RecordCopiedFile(CopyRunState state, CopyOperation operation, string destination, FileQueryCopyOptions options, long bytesWritten) {
+        state.Files++;
+        state.Bytes += bytesWritten;
+
+        if(options.PreserveTimestamps && !options.DryRun) {
+            RecordAncestorStamps(state.Stamps, operation.SourceRoot, destination, operation.RelativePath);
+        }
+    }
+
+    /// <summary>
+    /// Mutable counters and pending directory stamps shared by the sync and async plan loops.
+    /// </summary>
+    private sealed class CopyRunState {
+        /// <summary>Gets or sets the files copied so far.</summary>
+        public long Files { get; set; }
+
+        /// <summary>Gets or sets the bytes copied so far.</summary>
+        public long Bytes { get; set; }
+
+        /// <summary>Gets or sets the directories created so far.</summary>
+        public long Directories { get; set; }
+
+        /// <summary>Gets the pending directory timestamp stamps.</summary>
+        public List<DirectoryStamp> Stamps { get; } = [];
     }
 
     /// <summary>
