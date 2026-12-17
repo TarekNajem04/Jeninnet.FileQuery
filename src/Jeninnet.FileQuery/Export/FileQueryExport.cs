@@ -230,40 +230,10 @@ public static class FileQueryExport {
         FileQueryCopyOptions options,
         IProgress<FileQueryCopyProgress>? progress,
         CancellationToken cancellationToken
-    ) {
-        ValidatePolicy(options);
-
-        if(!options.DryRun) {
-            Directory.CreateDirectory(destination);
-        }
-
-        var state = new CopyRunState();
-
-        foreach(var operation in plan) {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var target = Path.Combine(destination, operation.RelativePath);
-
-            if(operation.IsDirectory) {
-                if(ProcessDirectoryOperation(state, operation, target, options)) {
-                    Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
-                }
-
-                continue;
-            }
-
-            var outcome = CopyFile(operation.Source, target, options, cancellationToken);
-
-            if(outcome is not null) {
-                RecordCopiedFile(state, operation, destination, options, outcome.Value);
-                Report(progress, state.Files, state.Bytes, state.Directories, operation.RelativePath);
-            }
-        }
-
-        ApplyDirectoryStamps(state.Stamps);
-
-        return new FileQueryCopyResult(state.Files, state.Bytes, state.Directories, options.DryRun);
-    }
+    ) =>
+        // The async path uses ConfigureAwait(false) throughout, so blocking here cannot
+        // deadlock on a captured synchronization context; GetResult unwraps the outcome.
+        RunPlanAsync(plan, destination, options, progress, cancellationToken).GetAwaiter().GetResult();
 
     /// <summary>
     /// Asynchronously executes a copy plan against the destination directory.
@@ -416,57 +386,8 @@ public static class FileQueryExport {
     }
 
     /// <summary>
-    /// Copies one file through a temporary sibling so failures never leave a truncated file.
-    /// </summary>
-    /// <param name="source">The absolute source file.</param>
-    /// <param name="target">The absolute destination file.</param>
-    /// <param name="options">The copy options.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The bytes written, or <see langword="null"/> when the file was skipped.</returns>
-    /// <exception cref="IOException">Thrown when the copy fails or the policy forbids overwriting.</exception>
-    /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
-    private static long? CopyFile(string source, string target, FileQueryCopyOptions options, CancellationToken cancellationToken) {
-        if(!ShouldCopyFile(target, options.Policy)) {
-            return null;
-        }
-
-        if(options.DryRun) {
-            using var probe = File.OpenRead(source);
-            return probe.Length;
-        }
-
-        var parent = Path.GetDirectoryName(target);
-
-        if(!string.IsNullOrEmpty(parent)) {
-            Directory.CreateDirectory(parent);
-        }
-
-        // Captured before the copy so a source touched mid-copy does not skew the stamp.
-        var lastWriteUtc = options.PreserveTimestamps ? File.GetLastWriteTimeUtc(source) : default;
-        var creationUtc = options.PreserveTimestamps ? File.GetCreationTimeUtc(source) : default;
-
-        // A random sibling name avoids clashing with concurrent exports of the same tree.
-        var staging = $"{target}.filequery-{Guid.NewGuid:N}.tmp";
-
-        try {
-            var written = StreamCopy(source, staging, cancellationToken);
-            File.Move(staging, target, overwrite: true);
-
-            if(options.PreserveTimestamps) {
-                ApplyTimestamps(target, lastWriteUtc, creationUtc);
-            }
-
-            return written;
-        }
-        catch {
-            TryDelete(staging);
-            throw;
-        }
-    }
-
-    /// <summary>
     /// Asynchronously copies one file through a temporary sibling so failures never leave
-    /// a truncated file; mirrors <see cref="CopyFile"/>.
+    /// a truncated file; the single implementation behind both sync and async exports.
     /// </summary>
     /// <param name="source">The absolute source file.</param>
     /// <param name="target">The absolute destination file.</param>
@@ -535,35 +456,6 @@ public static class FileQueryExport {
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Streams a file with a pooled buffer, counting bytes and honoring cancellation.
-    /// </summary>
-    /// <param name="source">The absolute source file.</param>
-    /// <param name="staging">The absolute staging file.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The bytes written.</returns>
-    private static long StreamCopy(string source, string staging, CancellationToken cancellationToken) {
-        var buffer = ArrayPool<byte>.Shared.Rent(COPY_BUFFER_SIZE);
-
-        try {
-            using var input = File.OpenRead(source);
-            using var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None);
-            long written = 0;
-            int read;
-
-            while((read = input.Read(buffer, 0, buffer.Length)) > 0) {
-                cancellationToken.ThrowIfCancellationRequested();
-                output.Write(buffer, 0, read);
-                written += read;
-            }
-
-            return written;
-        }
-        finally {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
     }
 
     /// <summary>

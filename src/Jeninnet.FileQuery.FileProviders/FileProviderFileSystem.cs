@@ -27,42 +27,14 @@ internal sealed class FileProviderFileSystem(IFileProvider provider) : IFileSyst
         string directory,
         bool ignoreInaccessible,
         FileQueryErrorRecoveryOptions errorRecovery
-    ) {
-        var attempts = GetMaxAttempts(errorRecovery);
-        var yielded = 0;
-        var state = new EnumerationState();
-
-        try {
-            while(state.Attempt < attempts) {
-                var result = TryMoveNext(
-                    directory,
-                    state,
-                    ignoreInaccessible,
-                    errorRecovery,
-                    attempts,
-                    out var info);
-
-                if(result == EnumerationResult.Break) {
-                    yield break;
-                }
-
-                if(result == EnumerationResult.Continue) {
-                    state.Skip = yielded;
-                    continue;
-                }
-
-                if(!info.Exists) {
-                    continue;
-                }
-
-                yielded++;
-                yield return ToEntry(directory, info);
-            }
-        }
-        finally {
-            state.Enumerator?.Dispose();
-        }
-    }
+    ) =>
+        GuardedEnumeration.EnumerateWithRetry(
+            FileSystemGuards.GetMaxAttempts(errorRecovery),
+            () => CreateEnumerator(directory),
+            static enumerator => enumerator.MoveNext(),
+            info => info.Current.Exists ? ToEntry(directory, info.Current) : null,
+            ignoreInaccessible,
+            errorRecovery);
 
     /// <inheritdoc/>
     public async IAsyncEnumerable<FileSystemEntry> EnumerateAsync(
@@ -150,78 +122,6 @@ internal sealed class FileProviderFileSystem(IFileProvider provider) : IFileSyst
 
     private IEnumerator<IFileInfo> CreateEnumerator(string directory) =>
         _provider.GetDirectoryContents(ToProviderPath(GetFullPath(directory))).GetEnumerator();
-
-    private static int GetMaxAttempts(FileQueryErrorRecoveryOptions errorRecovery) {
-        if(errorRecovery.Action is not FileQueryErrorAction.Retry) {
-            return 1;
-        }
-
-        return errorRecovery.MaxRetryAttempts == int.MaxValue
-            ? int.MaxValue
-            : errorRecovery.MaxRetryAttempts + 1;
-    }
-
-    private sealed class EnumerationState {
-        public IEnumerator<IFileInfo>? Enumerator;
-        public int Attempt;
-        public int Skip;
-    }
-
-    private EnumerationResult TryMoveNext(
-        string directory,
-        EnumerationState state,
-        bool ignoreInaccessible,
-        FileQueryErrorRecoveryOptions errorRecovery,
-        int attempts,
-        out IFileInfo info
-    ) {
-        info = null!;
-
-        try {
-            if(state.Enumerator is null) {
-                state.Enumerator = CreateEnumerator(directory);
-
-                while(state.Skip > 0) {
-                    if(!state.Enumerator.MoveNext()) {
-                        state.Enumerator.Dispose();
-                        state.Enumerator = null;
-                        return EnumerationResult.Break;
-                    }
-
-                    state.Skip--;
-                }
-            }
-
-            if(state.Enumerator.MoveNext()) {
-                info = state.Enumerator.Current;
-                return EnumerationResult.Success;
-            }
-
-            state.Enumerator.Dispose();
-            return EnumerationResult.Break;
-        }
-        catch(Exception ex) when(FileSystemGuards.IsRecoverable(ex)) {
-            state.Enumerator?.Dispose();
-            state.Enumerator = null;
-
-            if(FileSystemGuards.ShouldSkip(ignoreInaccessible, errorRecovery, state.Attempt, attempts)) {
-                return EnumerationResult.Break;
-            }
-
-            if(errorRecovery.Action is FileQueryErrorAction.Retry && state.Attempt < attempts - 1) {
-                state.Attempt++;
-                return EnumerationResult.Continue;
-            }
-
-            throw;
-        }
-    }
-
-    private enum EnumerationResult {
-        Success = 0,
-        Break = 1,
-        Continue = 2
-    }
 
     private FileSystemEntry ToEntry(string directory, IFileInfo info) {
         var fullPath = GetFullPath(info.Name, directory);
