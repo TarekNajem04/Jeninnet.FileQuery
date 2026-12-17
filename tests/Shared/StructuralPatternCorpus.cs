@@ -58,5 +58,5 @@ public static class StructuralPatternCorpus {
     /// <summary>
     /// Gets just the pattern texts, in corpus order.
     /// </summary>
-    public static string[] Patterns => Vectors.Select(vector => vector.Pattern).ToArray();
+    public static string[] Patterns => [.. Vectors.Select(static vector => vector.Pattern)];
 }
