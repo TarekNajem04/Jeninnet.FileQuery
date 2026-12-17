@@ -159,7 +159,6 @@ unless stated.*
   (`dotnet test` runs every TFM; soak/AOT cover both TFMs explicitly; synthetic benchmarks stay net10.0-only until BenchmarkDotNet ships .NET 11 support).
 - [x] **AOT and trimming validation on .NET 11**: the smoke host publishes and runs with
   `PublishAot` on both `net10.0` and `net11.0`, with trimming warnings as errors.
-- [ ] **Performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak reference. **Moved to the v2.1.0 scope below; in progress there.**
 - [x] **Package validation and documentation**: both targets validated via pack-asset comparison;
   framework badges, README, and the supported-frameworks policy updated.
 
@@ -172,12 +171,11 @@ unless stated.*
 *Goal: finish the measurements/features left open after v2.0.0 plus six filesystem
 simplifications, on the net10.0;net11.0 baseline.*
 
-- [ ] **Performance re-baseline on .NET 11** *(moved from Phase 6)*: refresh
-  `docs/performance/cross-platform-baseline.json`, `runtime-evolution.json`, and the soak
-  reference. Soak reference recorded on .NET 11.0.1 (PASS, 0.06 MB growth); history entry
-  added. Full synthetic re-run **blocked**: BenchmarkDotNet 0.15.8 (latest stable) crashes
-  on the net11.0 toolchain (`GetRuntimeVersion not implemented`), so the scheduled/local
-  matrix stays on net10.0 until BDN ships .NET 11 support.
+- [x] **Performance re-baseline on .NET 11 — soak** *(moved from Phase 6)*: soak reference
+  recorded on .NET 11.0.1 (PASS, 0.06 MB growth); history entry added to
+  `runtime-evolution.json`. The synthetic benchmark refresh is tracked under
+  [Future Performance Work](#future-performance-work) — it waits on BenchmarkDotNet
+  shipping .NET 11 support (0.15.8 crashes on the net11.0 toolchain).
 - [x] **Watch mode** *(moved from Deferred; implemented in v2.1)*: `FileSystemWatcher`-backed
   continuous queries with debounce, documented event-loss semantics, and timing-tolerant tests.
   Physical filesystems only. See [Watch Queries](docs/guides/watch-queries.md).
@@ -211,12 +209,24 @@ staged for a future major.*
 - [x] **CLI parity** — `--watch`, `--copy-to`, diagnostic `doctor` options (incl. change baseline and safety budgets).
 - [x] **Wildcard ancestor rebasing** for deeper Git roots.
 - [x] **Dead scaffolding removal** (internal removed; public types obsolete for next major).
-- [ ] **Validator exception contract** (major).
-- [ ] **Cycle-safe `Follow` semantics** (major).
 - [x] **Safety budgets** — opt-in entries/bytes/duration caps with loud failure.
 - [x] **Aggregated validation errors** — every invalid pattern reported in one pass.
 - [x] **CI/test hardening** — samples executed in CI, SHA-pinned actions, shared validation corpus.
 - [x] **`CopyTo` polish** — opt-in timestamp preservation + async overloads with sync parity.
+
+---
+
+## Future work — next major (v3.0.0)
+
+Breaking changes deliberately staged out of the v2.x line. Each item is tracked in its own
+task so the major's scope cannot be forgotten at planning time:
+
+- [ ] **Validator exception contract** — normalize `InvalidOperationException` to argument
+  exceptions (with parameter names) for null/blank root and null options.
+- [ ] **Cycle-safe `Follow` semantics** — `SymlinkPolicy.Follow` gains cycle detection
+  (the v2.1 analyzer guardrail `JNQ1002` becomes obsolete).
+- [ ] **Remove obsolete public types** — `CanonicalPattern`, `CanonicalPatternSet`,
+  `PatternSyntaxException`, and `TokenKind` (obsoleted in v2.1).
 
 ---
 
@@ -241,5 +251,6 @@ Potential future investigations include:
 - [x] **Long-Running Stability Validation**: Validate traversal behavior under repeated large-scale execution. *(completed; see the soak report)*
 - [x] **Runtime Evolution Tracking**: Re-evaluate BCL filesystem enumeration performance as newer .NET runtimes become available. *(completed; tracked by `check-runtime.ps1` and the runtime-evolution record)*
 - [x] **Native Enumeration Research**: Revisit native or platform-specific enumeration only if future measurements demonstrate a sufficiently large benefit to justify the complexity. *(rejected with measurements; see `docs/performance/native-enumeration-research.md`)*
+- [ ] **Synthetic performance re-baseline on .NET 11**: refresh `docs/performance/cross-platform-baseline.json` with net11.0 synthetic benchmark runs. Blocked until BenchmarkDotNet ships .NET 11 support (0.15.8 crashes on the net11.0 toolchain); the scheduled/local matrix stays on net10.0 meanwhile. The net11 soak reference is already recorded (see v2.1.0 above).
 
 Future performance work is not part of the v1.5 release scope.
