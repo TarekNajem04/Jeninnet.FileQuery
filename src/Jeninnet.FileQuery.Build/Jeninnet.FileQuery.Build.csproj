@@ -24,15 +24,15 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Include="$(OutputPath)$(AssemblyName).dll"
+        <None Include="$(OutputPath)net10.0/$(AssemblyName).dll"
               Pack="true"
               PackagePath="tasks/net10.0"
               Visible="false" />
-        <None Include="$(OutputPath)Jeninnet.FileQuery.Tooling.dll"
+        <None Include="$(OutputPath)net10.0/Jeninnet.FileQuery.Tooling.dll"
               Pack="true"
               PackagePath="tasks/net10.0"
               Visible="false" />
-        <None Include="$(OutputPath)Jeninnet.FileQuery.dll"
+        <None Include="$(OutputPath)net10.0/Jeninnet.FileQuery.dll"
               Pack="true"
               PackagePath="tasks/net10.0"
               Visible="false" />
