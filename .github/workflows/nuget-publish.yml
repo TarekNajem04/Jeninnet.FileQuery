@@ -226,12 +226,14 @@ jobs:
             id="${id,,}"
             url="https://api.nuget.org/v3-flatcontainer/$id/$version/$id.$version.nupkg"
             code=""
-            for attempt in $(seq 1 18); do
+            # NuGet validation/indexing of a new version can take several minutes;
+            # poll for up to ~15 minutes per package before failing.
+            for attempt in $(seq 1 60); do
               code=$(curl -s -o /dev/null -w '%{http_code}' "$url")
               if [ "$code" = "200" ]; then
                 break
               fi
-              sleep 10
+              sleep 15
             done
             echo "$id $version -> $code"
             test "$code" = "200"
