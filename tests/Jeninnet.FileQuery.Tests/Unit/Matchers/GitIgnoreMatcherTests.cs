@@ -331,4 +331,17 @@ public class GitIgnoreMatcherTests {
 
         matcher.Match(patterns, CreateDirectoryContext(path: "bin/file3.txt")).IsSuccess().Should().BeTrue(because: "The 'bin' directory should be INCLUDED by the global '!**/*.txt' rule.");
     }
+
+    /// <summary>Tests EdgeCase_EmptyPathShouldThrowForBareRootPattern.</summary>
+    [TestMethod]
+    public void EdgeCase_EmptyPathShouldThrowForBareRootPattern() {
+        // Arrange
+
+        // Act
+        static void act() => Compile(patterns: ["/"]);
+
+        // Assert
+        var exception = TestAssertEx.Throws<PatternException>(act);
+        exception.Message.Should().Contain("bare '/' is not a valid pattern");
+    }
 }

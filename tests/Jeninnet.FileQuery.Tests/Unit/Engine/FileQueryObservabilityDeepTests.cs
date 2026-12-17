@@ -98,4 +98,32 @@ public sealed class FileQueryObservabilityDeepTests {
         progress.FilesMatched.Should().Be(3);
         progress.CurrentPath.Should().Be("/root/a.txt");
     }
+
+    /// <summary>
+    /// Verifies that <see cref="FileQueryErrorRecoveryOptions"/> validation throws when retry attempts are negative.
+    /// </summary>
+    [TestMethod]
+    public void FileQueryErrorRecoveryOptions_Validation_ShouldThrowWhenNegativeRetryAttempts() =>
+        TestAssertEx.Throws<ArgumentOutOfRangeException>(
+            static () => {
+                var options = new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1);
+                options.Validate();
+            }
+
+        );
+
+    /// <summary>
+    /// Verifies that <see cref="FileQueryOptions"/> validation propagates error recovery validation.
+    /// </summary>
+    [TestMethod]
+    public void FileQueryOptions_Validation_ShouldPropagateErrorRecoveryValidation() {
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new PatternInput(["*"]),
+                ErrorRecovery: new FileQueryErrorRecoveryOptions(FileQueryErrorAction.Retry, -1)
+            )
+        );
+
+        TestAssertEx.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
 }

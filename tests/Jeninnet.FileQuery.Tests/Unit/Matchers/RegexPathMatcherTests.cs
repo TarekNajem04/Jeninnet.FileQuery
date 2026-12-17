@@ -160,4 +160,54 @@ public class RegexPathMatcherTests {
         // RegexPathMatcher hardcodes IsIncluded = true, ignoring the pattern's negation status.
         result.IsSuccess().Should().BeTrue(because: "because RegexPathMatcher hardcodes IsIncluded=true and ignores the pattern's IsNegated property.");
     }
+
+    /// <summary>
+    /// Verifies that the regex matcher always returns true for IsIncluded, ignoring pattern negation.
+    /// </summary>
+    [TestMethod]
+    public void IsMatch_ShouldAlwaysReturnIsIncludedTrue_IgnoringNegation() {
+        // Arrange
+        // Create a pattern that is logically 'negated' in its structure (if it were GitIgnore)
+        const string patternString = "r:data\\.secret";
+
+        // Compile the pattern (it will have IsNegated=false because FlatPatternCompiler sets it that way)
+        var compiledPatternSets = CompiledPatternFactory.Compile(PatternKind.Regex, patternString);
+
+        TestAssertEx.HasCount(compiledPatternSets, 1, "because we compiled a single pattern string");
+        var pattern = compiledPatternSets[0];
+        // Manually create a compiled pattern with IsNegated=True to test if the Matcher respects it.
+        // It shouldn't, as IsIncluded is hardcoded to 'true' in RegexPathMatcher.IsMatch.
+        var compiledNegated = new CompiledPattern(new CompiledPatternConfig(
+            IsNegated: true,
+            DirectoryOnly: pattern.DirectoryOnly,
+            AnchoredToRoot: pattern.AnchoredToRoot,
+            Segments: pattern.Segments,
+            PatternKind: pattern.PatternKind,
+            Intent: CompiledMatchIntent.FromNegation(pattern.IsNegated),
+            ConcretePathAnchor: pattern.ConcretePathAnchor,
+            RegexText: @"data\.secret"
+        ));
+
+        var matcher = CreateMatcher();
+        // Act
+        var result = matcher.Match(compiledNegated, CreateFileContext(path: "data.secret"));
+
+        // Assert
+        // RegexPathMatcher hardcodes IsIncluded = true, ignoring the pattern's negation status.
+        result.IsSuccess().Should().BeTrue(because: "because RegexPathMatcher hardcodes IsIncluded=true and ignores the pattern's IsNegated property.");
+    }
+
+    /// <summary>
+    /// A regex match timeout is surfaced as a pattern exception with the source pattern.
+    /// </summary>
+    [TestMethod]
+    public void IsMatch_RegexTimeout_ThrowsPatternException() {
+        var regex = new Regex("(a+)+$", RegexOptions.Compiled, TimeSpan.FromMilliseconds(1));
+        var path = new string('a', 64) + "b";
+
+        var exception = FluentActions.Invoking(() => RegexInstructionMatcher.MatchWithTimeout(regex, path.AsSpan(), "(a+)+$")).Should().ThrowExactly<PatternException>().Which;
+
+        exception.Message.Should().Contain("match timeout");
+        exception.InnerException.Should().BeAssignableTo<RegexMatchTimeoutException>();
+    }
 }

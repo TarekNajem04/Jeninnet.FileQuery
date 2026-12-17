@@ -248,4 +248,30 @@ public class HybridPathMatcherTests {
         var nestedFileResult = matcher.Match(patterns, CreateFileContext(path: "src/temp/file.log"));
         nestedFileResult.IsSuccess().Should().BeTrue(because: "File inside non-matching nested 'src/temp' should be Included by default.");
     }
+
+    /// <summary>Tests HybridPathMatcher_SimpleNegated.</summary>
+    [TestMethod]
+    public void HybridPathMatcher_SimpleNegated() {
+        var files = new[] {
+                        "xxx.bin",
+                        "file.txt",
+                        "file1.txt",
+                        "file2.txt",
+                    };
+        var matcher = CreateMatcher();
+        var patterns = Compile(patterns: [
+                "*.txt",    // 1. Exclude all .txt files
+                "!*.bin",   // 2. Re-include all .bin files
+                "!file.txt" // 3. Re-include specific file.txt
+            ]
+        );
+        var result = files.Where(file => matcher.Match(patterns, CreateFileContext(path: file)).IsSuccess())
+                          .ToList()
+                          ;
+        TestAssertEx.HasCount(result, 2);
+        TestAssertEx.Contains(result, x => x.EndsWith(".bin", StringComparison.Ordinal));
+        TestAssertEx.Contains(result, x => x.EndsWith("file.txt", StringComparison.Ordinal));
+        TestAssertEx.DoesNotContain(result, x => x.EndsWith("file1.txt", StringComparison.Ordinal));
+        TestAssertEx.DoesNotContain(result, x => x.EndsWith("file2.txt", StringComparison.Ordinal));
+    }
 }

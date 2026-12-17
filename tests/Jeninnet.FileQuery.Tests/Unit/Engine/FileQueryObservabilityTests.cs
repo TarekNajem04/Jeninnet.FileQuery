@@ -282,4 +282,152 @@ public sealed class FileQueryObservabilityTests {
 
         public string GetFullPath(string path, string basePath) => System.IO.Path.Combine(basePath, path);
     }
+
+    /// <summary>
+    /// Verifies that <see cref="FileQueryRuntime"/> reports correct traversal statistics when progress is monitored.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_WithProgress_ShouldReportTraversalStatisticsAsync_Legacy() {
+        using var env = new TestEnvironment();
+        env.CreateFiles("a.txt", "sub/b.txt", "sub/c.log");
+
+        var progress = new RecordingProgress<FileQueryProgress>();
+        var engine = FileQueryRuntime.Create();
+        var query = new FileQuery(
+            env.Root,
+            new FileQueryOptions(
+                new FileQueryOptionsConfig(
+                    PatternInput: new(Patterns: ["**", "!**/*.txt"]),
+                    RecurseSubdirectories: true
+                )
+            )
+        );
+
+        var results = await engine.ExecuteAsync(query, progress, TestContext.CancellationToken)
+                                  .ToListAsync(TestContext.CancellationToken);
+
+        TestAssertEx.HasCount(results, 2);
+        progress.Values.Should().NotBeEmpty();
+        progress.Values[^1].DirectoriesVisited.Should().BeGreaterThanOrEqualTo(1);
+        progress.Values[^1].EntriesScanned.Should().BeGreaterThanOrEqualTo(3);
+        progress.Values[^1].FilesMatched.Should().Be(2);
+    }
+
+    /// <summary>
+    /// Verifies that execution with diagnostics reports the responsible pattern.
+    /// </summary>
+    [TestMethod]
+    public void Execute_WithDiagnostics_ShouldReportResponsiblePattern() {
+        using var env = new TestEnvironment();
+        env.CreateFiles("keep.txt", "drop.log");
+
+        var diagnostics = new RecordingProgress<FileQueryDiagnostic>();
+        var query = new FileQuery(
+            env.Root,
+            new FileQueryOptions(
+                new FileQueryOptionsConfig(
+                    PatternInput: new(Patterns: ["**", "!**/*.txt"]),
+                    AuditMatches: true,
+                    Diagnostics: diagnostics
+                )
+            )
+        );
+
+        var results = FileQueryRuntime.Create().Execute(query, TestContext.CancellationToken).ToList();
+
+        TestAssertEx.HasCount(results, 1);
+        var included = diagnostics.Values.Single(static d => d.RelativePath == "keep.txt");
+        var excluded = diagnostics.Values.Single(static d => d.RelativePath == "drop.log");
+
+        included.Outcome.Should().Be("Include");
+        included.Pattern.Should().Be("!**/*.txt");
+        included.PatternIndex.Should().Be(1);
+        excluded.Outcome.Should().Be("Exclude");
+        excluded.Pattern.Should().Be("**");
+        excluded.PatternIndex.Should().Be(0);
+    }
+
+    /// <summary>
+    /// Verifies that cancellation is propagated through filesystem enumeration in asynchronous execution.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_ShouldPropagateCancellationThroughFilesystemEnumerationAsync_Legacy() {
+        var fileSystem = new CancellationObservingFileSystem_Legacy();
+        var engine = new Jeninnet.FileQuery.Engine.FileQueryEngine(
+            new TraversalExecutor(),
+            new TraversalPlanBuilder(fileSystem)
+        );
+        var query = new FileQuery(
+            fileSystem.Root,
+            new FileQueryOptions(new FileQueryOptionsConfig(PatternInput: new(Patterns: ["!**"])))
+        );
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        async Task ActAsync() {
+            await foreach(var _ in engine.ExecuteAsync(query, cts.Token)) {
+                // No-op
+            }
+        }
+
+        await TestAssertEx.ThrowsAsync<OperationCanceledException>(ActAsync);
+    }
+
+    /// <summary>
+    /// Verifies that directory failures are propagated when using <see cref="FileQueryErrorAction.Abort"/>.
+    /// </summary>
+    [TestMethod]
+    public void Execute_WithAbortRecovery_ShouldPropagateFailingDirectory() {
+        var fileSystem = new RecoverableFailureFileSystem(failLockedDirectoryAttempts: 1);
+        var engine = CreateEngine_Legacy(fileSystem);
+        var query = CreateRecoveryQuery(fileSystem, FileQueryErrorRecoveryOptions.Abort);
+
+        TestAssertEx.Throws<IOException>(() => {
+            var _ = engine.Execute(query, TestContext.CancellationToken).ToList();
+        });
+    }
+
+    private static Jeninnet.FileQuery.Engine.FileQueryEngine CreateEngine_Legacy(IFileSystem fileSystem) => new(
+            new TraversalExecutor(),
+            new TraversalPlanBuilder(fileSystem)
+        );
+
+    private sealed class CancellationObservingFileSystem_Legacy : IFileSystem {
+        public string Root { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "filequery-cancel");
+
+        public IEnumerable<FileSystemEntry> Enumerate(
+            string directory,
+            bool ignoreInaccessible,
+            FileQueryErrorRecoveryOptions errorRecovery
+        ) {
+            yield return new FileSystemEntry(System.IO.Path.Combine(Root, "a.txt"), FileAttributes.Normal);
+        }
+
+        public async IAsyncEnumerable<FileSystemEntry> EnumerateAsync(
+            string directory,
+            bool ignoreInaccessible,
+            FileQueryErrorRecoveryOptions errorRecovery,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default
+        ) {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Yield();
+            yield return new FileSystemEntry(System.IO.Path.Combine(Root, "a.txt"), FileAttributes.Normal);
+        }
+
+        public FileAttributes GetAttributes(string path) => FileAttributes.Normal;
+
+        public bool DirectoryExists(string path) => path == Root;
+
+        public bool FileExists(string path) => false;
+
+        public string[] ReadAllLines(string path) => [];
+
+        public string ResolveRealPath(string path) => path;
+
+        public char DirectorySeparator => System.IO.Path.DirectorySeparatorChar;
+        public string GetFullPath(string path) => path;
+
+        public string GetFullPath(string path, string basePath) => System.IO.Path.Combine(basePath, path);
+    }
 }

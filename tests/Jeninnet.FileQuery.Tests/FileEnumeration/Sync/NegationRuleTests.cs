@@ -130,4 +130,88 @@ public class NegationRuleTests {
     /// Used here primarily for accessing the <see cref="CancellationToken"/>.
     /// </summary>
     public TestContext TestContext { get; set; } = null!;
+
+    /// <summary>
+    /// Basic inclusion via catch-all + negation for a specific file.
+    /// </summary>
+    [TestMethod]
+    public void NegatedPattern_ShouldExcludeSpecificFile() {
+        using var env = new TestEnvironment();
+
+        env.CreateFiles("a.txt", "b.txt", "c.txt");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "**",
+                        "!*.txt",
+                        "b.txt"
+                    ]
+                )
+            )
+        );
+
+        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).Order().ToList();
+
+        TestAssertEx.HasCount(result, 2);
+        result.Should().NotContain(static x => x.EndsWith("b.txt", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Negation should re-include files previously excluded.
+    /// </summary>
+    [TestMethod]
+    public void NegationShouldReIncludeFiles() {
+        using var env = new TestEnvironment();
+
+        env.CreateFiles("keep.txt", "ignore.txt");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+            PatternInput: new(
+                    Patterns: [
+                        "**",           // exclude all
+                        "!*.txt",       // re-include all .txt files
+                        "ignore.txt"    // explicitly exclude ignore.txt
+                    ]
+                )
+            )
+        );
+
+        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+
+        TestAssertEx.ContainsSingle(result, static x => x.EndsWith("keep.txt", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// More complex rule chain: include all, exclude folder, re-include specific file.
+    /// </summary>
+    [TestMethod]
+    public void NegationAppliedAfterExclusion_ShouldWin() {
+        using var env = new TestEnvironment();
+
+        env.CreateFile("sub/inside.txt");
+        env.CreateFile("sub/revive.txt");
+
+        var fileQueryEngine = FileQueryRuntime.Create();
+        var options = new FileQueryOptions(
+            new FileQueryOptionsConfig(
+                PatternInput: new(
+                    Patterns: [
+                        "**",           // exclude all
+                        "!**/*.txt",    // include all txt
+                        "sub/**",        // exclude directory "sub"
+                        "!sub/revive.txt" // but re-include file revive.txt
+                    ]
+                )
+            )
+        );
+
+        var result = fileQueryEngine.Execute(new(env.Root, options), TestContext.CancellationToken).ToList();
+
+        TestAssertEx.ContainsSingle(result, static x => x.EndsWith("revive.txt", StringComparison.Ordinal));
+    }
 }
