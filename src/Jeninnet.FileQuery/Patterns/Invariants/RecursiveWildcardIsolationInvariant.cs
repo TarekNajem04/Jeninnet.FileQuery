@@ -84,7 +84,7 @@ internal sealed class RecursiveWildcardIsolationInvariant : IPatternInvariant {
         var first = PatternTextPosition.Find(span, "**");
         var second = first is { } start
             ? PatternTextPosition.FindAfter(span, "**", start + 2)
-            : (int?)null;
+            : null;
         var segment = second is { } value ? PatternTextPosition.SegmentAt(span, value) : (int?)null;
 
         return PatternInvariantResult.Fail(message, second, segment);

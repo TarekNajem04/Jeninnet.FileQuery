@@ -287,7 +287,7 @@ public sealed class FileQueryObservabilityTests {
     /// Verifies that cancellation is propagated through filesystem enumeration in asynchronous execution.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_ShouldPropagateCancellationThroughFilesystemEnumerationAsync_Legacy() {
+    public async Task ExecuteAsync_ShouldPropagateCancellationThroughFilesystemEnumerationAsync_LegacyAsync() {
         var fileSystem = new CancellationObservingFileSystem_Legacy();
         var engine = new Jeninnet.FileQuery.Engine.FileQueryEngine(
             new TraversalExecutor(),

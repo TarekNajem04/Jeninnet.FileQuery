@@ -482,7 +482,6 @@ public sealed class QueryExecutionTests {
         nul.Error.Should().Contain("--json");
     }
 
-
     /// <summary>
     /// Asserts that the output contains exactly the expected absolute paths.
     /// </summary>
@@ -517,5 +516,4 @@ public sealed class QueryExecutionTests {
 
         return environment;
     }
-
 }

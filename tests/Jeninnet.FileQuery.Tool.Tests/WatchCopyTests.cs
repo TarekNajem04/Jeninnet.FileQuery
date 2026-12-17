@@ -302,8 +302,6 @@ public sealed class WatchCopyTests {
         }
     }
 
-
-
     /// <summary>
     /// A thread-safe writer for output produced on watcher threads.
     /// </summary>

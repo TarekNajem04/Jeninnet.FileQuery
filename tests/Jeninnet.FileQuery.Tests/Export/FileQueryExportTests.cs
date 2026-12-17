@@ -247,7 +247,7 @@ public sealed class FileQueryExportTests {
     /// (whose twin expectations are pinned by <see cref="CopyTo_RecreatesTreeByteIdentical"/>).
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_PathOverload_MatchesSyncResult() {
+    public async Task CopyToAsync_PathOverload_MatchesSyncResultAsync() {
         using var environment = CreateTree();
         using var asyncDestination = new TestEnvironment();
 
@@ -269,7 +269,7 @@ public sealed class FileQueryExportTests {
     /// The async entries overload scopes multi-root batches exactly like the sync overload.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_EntryOverload_ScopesBatchEntriesByRoot() {
+    public async Task CopyToAsync_EntryOverload_ScopesBatchEntriesByRootAsync() {
         using var first = new TestEnvironment();
         first.CreateFile("one/a.txt", "first");
         using var second = new TestEnvironment();
@@ -292,7 +292,7 @@ public sealed class FileQueryExportTests {
     /// Async timestamp preservation round-trips like the sync path.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_PreserveTimestamps_RoundTripsFileTime() {
+    public async Task CopyToAsync_PreserveTimestamps_RoundTripsFileTimeAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var fileStamp = new DateTime(2019, 3, 4, 5, 6, 7, DateTimeKind.Utc);
@@ -313,7 +313,7 @@ public sealed class FileQueryExportTests {
     /// Async cancellation stops the export without leaving a truncated in-flight file.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_CancelsWithoutPartialFile() {
+    public async Task CopyToAsync_CancelsWithoutPartialFileAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var output = Path.Combine(destination.Root, "out");
@@ -337,7 +337,7 @@ public sealed class FileQueryExportTests {
     /// Async dry run counts files and bytes without writing anything.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_DryRun_CountsWithoutWriting() {
+    public async Task CopyToAsync_DryRun_CountsWithoutWritingAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var output = Path.Combine(destination.Root, "out");
@@ -360,7 +360,7 @@ public sealed class FileQueryExportTests {
     /// Async Skip leaves existing files untouched and excludes them from the counts.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_SkipsExisting_WhenPolicyIsSkip() {
+    public async Task CopyToAsync_SkipsExisting_WhenPolicyIsSkipAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var target = Path.Combine(destination.Root, "out", "a.txt");
@@ -383,7 +383,7 @@ public sealed class FileQueryExportTests {
     /// Async Overwrite replaces existing destination files.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_ReplacesExisting_WhenPolicyIsOverwrite() {
+    public async Task CopyToAsync_ReplacesExisting_WhenPolicyIsOverwriteAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var target = Path.Combine(destination.Root, "out", "a.txt");
@@ -406,7 +406,7 @@ public sealed class FileQueryExportTests {
     /// Async default policy fails instead of overwriting an existing destination file.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_FailsByDefault_WhenDestinationExists() {
+    public async Task CopyToAsync_FailsByDefault_WhenDestinationExistsAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var target = Path.Combine(destination.Root, "out", "a.txt");
@@ -446,7 +446,7 @@ public sealed class FileQueryExportTests {
     /// An undefined policy value is rejected loudly on the async path too.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_UndefinedPolicy_ThrowsArgumentOutOfRange() {
+    public async Task CopyToAsync_UndefinedPolicy_ThrowsArgumentOutOfRangeAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
 
@@ -468,15 +468,15 @@ public sealed class FileQueryExportTests {
         using var environment = CreateTree();
         var output = Path.Combine(environment.Root, "out");
 
-        FluentActions.Invoking(() => FileQueryExport.CopyTo((IEnumerable<string>)null!, environment.Root, output))
+        FluentActions.Invoking(() => FileQueryExport.CopyTo(null!, environment.Root, output, cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => FileQueryExport.CopyTo(["a.txt"], " ", output))
+        FluentActions.Invoking(() => FileQueryExport.CopyTo(["a.txt"], " ", output, cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => FileQueryExport.CopyTo(["a.txt"], environment.Root, " "))
+        FluentActions.Invoking(() => FileQueryExport.CopyTo(["a.txt"], environment.Root, " ", cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentException>();
-        FluentActions.Invoking(() => FileQueryExport.CopyTo((IEnumerable<FileQueryEntry>)null!, output))
+        FluentActions.Invoking(() => FileQueryExport.CopyTo(null!, output, cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => FileQueryExport.CopyTo([null!], output))
+        FluentActions.Invoking(() => FileQueryExport.CopyTo([null!], output, cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentNullException>();
     }
 
@@ -490,7 +490,7 @@ public sealed class FileQueryExportTests {
             Path.Combine(environment.Root, "a.txt"), "a.txt", 5, default, default, FileAttributes.Normal);
 
         FluentActions.Invoking(
-                () => FileQueryExport.CopyTo([entry], Path.Combine(environment.Root, "out")))
+                () => FileQueryExport.CopyTo([entry], Path.Combine(environment.Root, "out"), cancellationToken: TestContext.CancellationToken))
             .Should().Throw<ArgumentException>();
     }
 
@@ -561,7 +561,7 @@ public sealed class FileQueryExportTests {
     /// Async directory entries recreate destination directories like the sync path.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_DirectoryEntries_RecreateDirectories() {
+    public async Task CopyToAsync_DirectoryEntries_RecreateDirectoriesAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var output = Path.Combine(destination.Root, "out");
@@ -580,7 +580,7 @@ public sealed class FileQueryExportTests {
     /// Async progress reports cumulative counts ending at the final totals.
     /// </summary>
     [TestMethod]
-    public async Task CopyToAsync_ReportsProgressValues() {
+    public async Task CopyToAsync_ReportsProgressValuesAsync() {
         using var environment = CreateTree();
         using var destination = new TestEnvironment();
         var reported = new List<FileQueryCopyProgress>();

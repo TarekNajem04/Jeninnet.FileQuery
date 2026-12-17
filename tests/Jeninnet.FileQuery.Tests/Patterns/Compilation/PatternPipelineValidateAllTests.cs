@@ -71,10 +71,9 @@ public sealed class PatternPipelineValidateAllTests {
     /// A null set is rejected.
     /// </summary>
     [TestMethod]
-    public void ValidateAll_NullSet_ThrowsArgumentNullException() {
+    public void ValidateAll_NullSet_ThrowsArgumentNullException() =>
         FluentActions.Invoking(() => PatternPipeline.CreateDefault().ValidateAll(null!))
-            .Should().ThrowExactly<ArgumentNullException>();
-    }
+                     .Should().ThrowExactly<ArgumentNullException>();
 
     /// <summary>
     /// An empty set produces no errors.

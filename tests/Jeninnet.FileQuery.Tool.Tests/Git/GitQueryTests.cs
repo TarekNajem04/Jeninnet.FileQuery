@@ -199,7 +199,6 @@ public sealed class GitQueryTests {
         result.Error.Should().Contain("Not a Git repository");
     }
 
-
     /// <summary>
     /// Splits captured output into trimmed lines.
     /// </summary>

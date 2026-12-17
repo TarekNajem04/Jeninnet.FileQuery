@@ -322,8 +322,7 @@ public sealed class PatternInspectorTests {
     /// Verifies that a null element in aggregated validation is rejected.
     /// </summary>
     [TestMethod]
-    public void ValidateAll_ShouldRejectNullElement() {
+    public void ValidateAll_ShouldRejectNullElement() =>
         FluentActions.Invoking(() => PatternInspector.ValidateAll(["*.cs", null!]))
-            .Should().Throw<ArgumentNullException>();
-    }
+                     .Should().Throw<ArgumentNullException>();
 }

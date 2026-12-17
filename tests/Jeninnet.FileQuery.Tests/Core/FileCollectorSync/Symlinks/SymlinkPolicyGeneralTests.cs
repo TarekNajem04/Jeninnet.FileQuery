@@ -104,9 +104,9 @@ public sealed class SymlinkPolicyGeneralTests {
                 IgnoreInaccessible: true,
                 Traversal: new TraversalOptions(SymlinkPolicy: policy)));
 
-        return FileQueryRuntime.Create()
-            .Execute(new(env.Root, options), CancellationToken.None)
-            .OrderBy(static path => path, StringComparer.Ordinal)
-            .ToList();
+        return [.. FileQueryRuntime.Create()
+                    .Execute(new(env.Root, options), CancellationToken.None)
+                    .OrderBy(static path => path, StringComparer.Ordinal)
+                ];
     }
 }

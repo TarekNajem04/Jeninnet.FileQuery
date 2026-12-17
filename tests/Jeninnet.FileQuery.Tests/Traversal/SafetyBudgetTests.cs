@@ -46,12 +46,12 @@ public sealed class SafetyBudgetTests {
             .ToList();
         atLimit.Should().HaveCount(3);
 
-        var exception = FluentActions.Invoking(() => {
-            _ = FileQuery.From(environment.Root)
-                .WithLimits(new FileQueryLimits(MaxEntries: 2))
-                .Execute(TestContext.CancellationToken)
-                .ToList();
-        })
+        var exception = FluentActions.Invoking(
+            () => _ = FileQuery.From(environment.Root)
+                               .WithLimits(new FileQueryLimits(MaxEntries: 2))
+                               .Execute(TestContext.CancellationToken)
+                               .ToList()
+            )
             .Should().ThrowExactly<FileQueryLimitExceededException>();
         exception.Which.Kind.Should().Be(FileQueryLimitKind.Entries);
     }
@@ -71,12 +71,12 @@ public sealed class SafetyBudgetTests {
             .ToList();
         atLimit.Should().HaveCount(2);
 
-        var exception = FluentActions.Invoking(() => {
-            _ = FileQuery.From(environment.Root)
-                .WithLimits(new FileQueryLimits(MaxTotalBytes: 9))
-                .Execute(TestContext.CancellationToken)
-                .ToList();
-        })
+        var exception = FluentActions.Invoking(
+            () => _ = FileQuery.From(environment.Root)
+                               .WithLimits(new FileQueryLimits(MaxTotalBytes: 9))
+                               .Execute(TestContext.CancellationToken)
+                               .ToList()
+            )
             .Should().ThrowExactly<FileQueryLimitExceededException>();
         exception.Which.Kind.Should().Be(FileQueryLimitKind.Bytes);
     }
@@ -92,12 +92,12 @@ public sealed class SafetyBudgetTests {
             environment.CreateFile($"f{i}.txt", "x");
         }
 
-        var exception = FluentActions.Invoking(() => {
-            _ = FileQuery.From(environment.Root)
-                .WithLimits(new FileQueryLimits(MaxDuration: TimeSpan.FromTicks(1)))
-                .Execute(TestContext.CancellationToken)
-                .ToList();
-        })
+        var exception = FluentActions.Invoking(
+                () => _ = FileQuery.From(environment.Root)
+                                   .WithLimits(new FileQueryLimits(MaxDuration: TimeSpan.FromTicks(1)))
+                                   .Execute(TestContext.CancellationToken)
+                                   .ToList()
+            )
             .Should().ThrowExactly<FileQueryLimitExceededException>();
         exception.Which.Kind.Should().Be(FileQueryLimitKind.Duration);
     }
@@ -235,12 +235,10 @@ public sealed class SafetyBudgetTests {
         using var environment = new TestEnvironment();
         environment.CreateFiles("a.txt", "b.txt", "c.txt");
 
-        var exception = FluentActions.Invoking(() => {
-            _ = FileQuery.From(environment.Root)
+        var exception = FluentActions.Invoking(() => _ = FileQuery.From(environment.Root)
                 .WithLimits(new FileQueryLimits(MaxEntries: 2))
                 .ExecuteEntries(TestContext.CancellationToken)
-                .ToList();
-        })
+                .ToList())
             .Should().ThrowExactly<FileQueryLimitExceededException>();
         exception.Which.Kind.Should().Be(FileQueryLimitKind.Entries);
     }

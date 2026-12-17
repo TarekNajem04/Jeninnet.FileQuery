@@ -103,7 +103,6 @@ public sealed class ExplainTests {
         excluded.GetProperty("reason").GetString().Should().Contain("Exclude");
     }
 
-
     /// <summary>
     /// Splits captured output into lines.
     /// </summary>
@@ -127,5 +126,4 @@ public sealed class ExplainTests {
 
         return environment;
     }
-
 }

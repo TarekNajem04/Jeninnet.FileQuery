@@ -149,7 +149,6 @@ public sealed class CliApplicationTests {
         result.Error.Should().Contain("does not exist");
     }
 
-
     /// <summary>
     /// Creates a small file tree used by validation tests.
     /// </summary>
@@ -165,5 +164,4 @@ public sealed class CliApplicationTests {
 
         return environment;
     }
-
 }

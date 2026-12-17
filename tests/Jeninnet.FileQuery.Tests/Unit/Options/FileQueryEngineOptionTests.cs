@@ -50,7 +50,7 @@ public class FileQueryEngineOptionTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // ASSERT
-        results.Should().BeEquivalentTo((IEnumerable<string>)[
+        results.Should().BeEquivalentTo([
                 env.Abs("file_root.txt")
             ], because: "Only files in the root directory should be returned when recursion is disabled.");
     }
@@ -85,7 +85,7 @@ public class FileQueryEngineOptionTests {
                                            .ToListAsync(TestContext.CancellationToken);
 
         // ASSERT
-        results.Should().BeEquivalentTo((IEnumerable<string>)[
+        results.Should().BeEquivalentTo([
                 env.Abs("file_depth0.txt"),
                 env.Abs("level1","file_depth1.txt")
             ], because: "Should only return files at depth 0 and 1.");

@@ -125,7 +125,7 @@ public class IFileQueryEngineContractTests {
 
     /// <summary>Tests Execute_NonExistentDirectory_ShouldThrowDirectoryNotFoundException.</summary>
     [TestMethod]
-    public async Task ExecuteAsync_NullQuery_ShouldThrowAsync_Legacy() => await ((Func<Task>)(async () => {
+    public async Task ExecuteAsync_NullQuery_ShouldThrowAsync_LegacyAsync() => await ((Func<Task>)(async () => {
         await foreach(var _ in _engine.ExecuteAsync(null!, TestContext.CancellationToken)) {
             /*
              * Empty loop body; the exception should be thrown before any iteration occurs.
@@ -151,7 +151,7 @@ public class IFileQueryEngineContractTests {
 
     /// <summary>Tests Execute_ShouldReturnEmpty_WhenExcludeAllPatternIsUsed.</summary>
     [TestMethod]
-    public async Task ExecuteAsync_NonExistentDirectory_ShouldThrowDirectoryNotFoundExceptionAsync_Legacy() {
+    public async Task ExecuteAsync_NonExistentDirectory_ShouldThrowDirectoryNotFoundExceptionAsync_LegacyAsync() {
         var query = new FileQuery(
             rootPath: Path.Combine(
                 path1: Path.GetTempPath(),

@@ -40,15 +40,15 @@ public sealed class RegressionTests {
 
         // GitIgnore bucket must contain both patterns.
         typedPatterns.ContainsKey(PatternKind.GitIgnore).Should().BeTrue(because: "GitIgnore bucket must exist.");
-        typedPatterns[PatternKind.GitIgnore].Should().BeEquivalentTo((IEnumerable<string>)["**", "!*.log"], because: "GitIgnore bucket must contain patterns from both Where() calls.");
+        typedPatterns[PatternKind.GitIgnore].Should().BeEquivalentTo(["**", "!*.log"], because: "GitIgnore bucket must contain patterns from both Where() calls.");
 
         // Glob bucket from the first call must still be present.
         typedPatterns.ContainsKey(PatternKind.Glob).Should().BeTrue(because: "Glob bucket must not be lost when a later Where() call merges a different key.");
-        typedPatterns[PatternKind.Glob].Should().BeEquivalentTo((IEnumerable<string>)["*.cs"], because: "Glob bucket must be unchanged.");
+        typedPatterns[PatternKind.Glob].Should().BeEquivalentTo(["*.cs"], because: "Glob bucket must be unchanged.");
 
         // Regex bucket added by the second call must be present.
         typedPatterns.ContainsKey(PatternKind.Regex).Should().BeTrue(because: "Regex bucket added in the second Where() call must not be silently dropped.");
-        typedPatterns[PatternKind.Regex].Should().BeEquivalentTo((IEnumerable<string>)["r:^data.*"], because: "Regex bucket must contain the pattern from the second Where() call.");
+        typedPatterns[PatternKind.Regex].Should().BeEquivalentTo(["r:^data.*"], because: "Regex bucket must contain the pattern from the second Where() call.");
     }
 
     /// <summary>

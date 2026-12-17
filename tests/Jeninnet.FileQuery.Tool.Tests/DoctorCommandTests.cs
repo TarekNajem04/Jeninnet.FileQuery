@@ -335,8 +335,6 @@ public sealed class DoctorCommandTests {
         return environment;
     }
 
-
-
     /// <summary>
     /// Gets or sets the test context, which provides information about the current test run.
     /// </summary>

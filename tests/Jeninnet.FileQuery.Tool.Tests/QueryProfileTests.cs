@@ -260,7 +260,6 @@ public sealed class QueryProfileTests {
         return request!;
     }
 
-
     /// <summary>
     /// Splits captured output into trimmed lines.
     /// </summary>
@@ -268,7 +267,6 @@ public sealed class QueryProfileTests {
     /// <returns>The individual lines.</returns>
     private static List<string> SplitLines(string output) =>
         [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(static line => line.TrimEnd('\r'))];
-
 
     /// <summary>
     /// Gets or sets the test context, which provides information about the current test run.
