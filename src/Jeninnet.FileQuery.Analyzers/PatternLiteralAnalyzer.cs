@@ -211,29 +211,51 @@ public sealed class PatternLiteralAnalyzer : DiagnosticAnalyzer {
         bool includeBareIdentifiers
     ) {
         foreach(var argument in arguments) {
-            foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
-                var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+            ReportMemberAccessReferences(context, argument);
 
-                if(IsUnsafeFollowSymbol(symbol)) {
-                    context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
-                }
+            if(includeBareIdentifiers) {
+                ReportBareIdentifierReferences(context, argument);
             }
+        }
+    }
 
-            if(!includeBareIdentifiers) {
+    /// <summary>
+    /// Reports <c>SymlinkPolicy.Follow</c> member accesses inside one argument.
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="argument">The argument to scan.</param>
+    private static void ReportMemberAccessReferences(
+        SyntaxNodeAnalysisContext context,
+        Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax argument
+    ) {
+        foreach(var memberAccess in argument.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()) {
+            var symbol = context.SemanticModel.GetSymbolInfo(memberAccess, context.CancellationToken).Symbol;
+
+            if(IsUnsafeFollowSymbol(symbol)) {
+                context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, memberAccess.GetLocation()));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reports bare <c>Follow</c> identifiers (from <c>using static</c>) inside one argument,
+    /// skipping the simple name of member accesses already reported as such.
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="argument">The argument to scan.</param>
+    private static void ReportBareIdentifierReferences(
+        SyntaxNodeAnalysisContext context,
+        Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax argument
+    ) {
+        foreach(var identifier in argument.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()) {
+            if(identifier.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax) {
                 continue;
             }
 
-            foreach(var identifier in argument.DescendantNodesAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()) {
-                // The simple name of a member access is already reported above.
-                if(identifier.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax) {
-                    continue;
-                }
+            var identifierSymbol = context.SemanticModel.GetSymbolInfo(identifier, context.CancellationToken).Symbol;
 
-                var identifierSymbol = context.SemanticModel.GetSymbolInfo(identifier, context.CancellationToken).Symbol;
-
-                if(IsUnsafeFollowSymbol(identifierSymbol)) {
-                    context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, identifier.GetLocation()));
-                }
+            if(IsUnsafeFollowSymbol(identifierSymbol)) {
+                context.ReportDiagnostic(Diagnostic.Create(_unsafeSymlinkRule, identifier.GetLocation()));
             }
         }
     }
