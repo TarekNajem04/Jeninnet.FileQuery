@@ -83,7 +83,11 @@ jobs:
         run: dotnet restore Jeninnet.FileQuery.slnx
 
       - name: Verify formatting
-        run: dotnet format Jeninnet.FileQuery.slnx --verify-no-changes --no-restore
+        run: dotnet format Jeninnet.FileQuery.slnx --verify-no-changes --severity info --no-restore
+
+      - name: Analyzer messages gate
+        shell: pwsh
+        run: pwsh ./scripts/format/verify-analyzers.ps1
 
   runtime-tfms:
 
